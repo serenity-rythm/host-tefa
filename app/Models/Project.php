@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ProjectStack;
+use App\Enums\ProjectStatus;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+#[Fillable([
+    'user_id',
+    'group_name',
+    'team_members',
+    'project_title',
+    'description',
+    'subdomain',
+    'stack',
+    'php_version',
+    'needs_database',
+    'source_type',
+    'zip_path',
+    'git_url',
+    'git_branch',
+    'start_command',
+    'status',
+    'rejection_reason',
+    'last_error',
+    'approved_by',
+    'approved_at',
+    'deployed_at',
+    'aapanel_site_id',
+    'remote_path',
+    'app_port',
+    'db_name',
+    'db_username',
+    'db_password',
+])]
+#[Hidden(['db_password'])]
+class Project extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected function casts(): array
+    {
+        return [
+            'stack' => ProjectStack::class,
+            'status' => ProjectStatus::class,
+            'needs_database' => 'boolean',
+            'approved_at' => 'datetime',
+            'deployed_at' => 'datetime',
+            'app_port' => 'integer',
+            'db_password' => 'encrypted',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function deploymentLogs(): HasMany
+    {
+        return $this->hasMany(DeploymentLog::class)->latest();
+    }
+
+    public function updateRequests(): HasMany
+    {
+        return $this->hasMany(ProjectUpdateRequest::class)->latest();
+    }
+
+    public function pendingUpdateRequest(): HasOne
+    {
+        return $this->hasOne(ProjectUpdateRequest::class)
+            ->where('status', ProjectUpdateRequest::PENDING)
+            ->latestOfMany();
+    }
+
+    public function fullDomain(): string
+    {
+        return $this->subdomain.'.'.config('hosting.base_domain');
+    }
+
+    public function siteUrl(): string
+    {
+        return 'https://'.$this->fullDomain();
+    }
+
+    public function serviceName(): string
+    {
+        return 'pbl-'.preg_replace('/[^a-z0-9-]+/', '-', $this->subdomain);
+    }
+
+    public function isEditableByStudent(): bool
+    {
+        return in_array($this->status, [
+            ProjectStatus::PendingApproval,
+            ProjectStatus::Rejected,
+        ], true);
+    }
+
+    /**
+     * Situs sudah pernah disetujui dan sedang stabil (aktif atau gagal deploy).
+     * Dipakai untuk pengajuan perubahan layanan dan pengajuan upload ulang.
+     */
+    public function canStudentRedeploy(): bool
+    {
+        return $this->approved_at !== null
+            && in_array($this->status, [ProjectStatus::Running, ProjectStatus::Failed], true);
+    }
+
+    /**
+     * Mahasiswa hanya boleh mengajukan upload ulang bila situs stabil
+     * dan belum ada pengajuan upload ulang lain yang menunggu admin.
+     */
+    public function canRequestUpdate(): bool
+    {
+        return $this->canStudentRedeploy() && ! $this->pendingUpdateRequest()->exists();
+    }
+
+    public function recordLog(string $action, string $status, string $message, ?string $output = null, ?int $userId = null): DeploymentLog
+    {
+        return $this->deploymentLogs()->create([
+            'triggered_by' => $userId,
+            'action' => $action,
+            'status' => $status,
+            'message' => $message,
+            'output' => $output,
+        ]);
+    }
+}
