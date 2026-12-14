@@ -7,7 +7,7 @@
     <div class="mb-6">
         <a href="{{ route('projects.show', $project) }}" class="text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Detail Proyek</a>
         <h1 class="font-heading text-2xl font-bold text-[#142559] mt-2">Perbaiki Pengajuan Hosting</h1>
-        <p class="text-sm text-slate-500">Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin.</p>
+        <p class="text-sm text-slate-600">Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin.</p>
     </div>
 
     @if($project->rejection_reason)

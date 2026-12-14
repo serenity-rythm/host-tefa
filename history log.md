@@ -5,36 +5,6 @@ Newest entry first.
 
 ---
 
-## 2026-12-07 — Remove Sakuga VFX components
-
-All components from [finktheartist/sakuga-vfx](https://github.com/finktheartist/sakuga-vfx) (MIT) were removed. Upload forms and success messages go back to plain HTML and server redirects.
-
-### Changed
-
-- **Success message**: the toast (`<sakuga-toast>`) is gone. `layouts/app.blade.php` shows the green success banner for every `success` flash message again, with the full text, instead of only when the toast was too short.
-- **Submit buttons**: `<sakuga-button>` replaced by the normal Tailwind `<button type="submit">` (44px touch target kept) on `student/projects/create.blade.php` ("Ajukan Hosting") and `student/projects/show.blade.php` ("Kirim Pengajuan Upload Ulang"). The hidden `sk-fallback` class is gone.
-- **Upload forms** (apply form and re-upload form): no more `data-sakuga-upload`. The form submits normally, the browser reloads the page, and validation errors show in the standard error banner at the top of the page.
-- **`Student\ProjectController::store()` and `requestUpdate()`**: the `expectsJson()` branch that returned `{redirect: ...}` for the XHR upload was removed. Both always redirect to the project page with the success message.
-
-### Removed
-
-- `public/sakuga-vfx/` (`toast.js`, `button.js`, `progress.js`, `LICENSE`).
-- `resources/views/partials/sakuga.blade.php` (loader script, TEFA color overrides, XHR upload handler) and the now-empty `partials/` folder.
-- `<sakuga-progress>` upload progress bar and the `data-upload-errors` box on both upload forms.
-- `<sakuga-toast>` element and the `@include('partials.sakuga')` line in `layouts/app.blade.php`.
-- Upload progress bar behavior: students no longer see a progress bar while a `.zip` uploads.
-
-### Needs your action
-
-1. Run `php artisan view:clear`.
-
-### Checked
-
-- No `sakuga`, `finktheartist`, or `sk-` references remain in `app/`, `resources/`, `routes/`, `config/`, `tests/`, `public/`, or `database/`.
-- `ProjectController.php` passes `php -l`; Blade `@if`/`@endif` balance checked by script. The app and tests were not run (no `vendor` autoload run here).
-
----
-
 ## 2026-12-07 — User-view cleanup, approval-gated re-upload, cross-device UI
 
 UI/UX guidance came from the UI UX Pro Max skill (design-system, UX, and Laravel/HTML-Tailwind searches). The TEFA brand colors (navy `#223e95`, orange `#fe9a05`) were kept on purpose instead of switching to the skill's suggested teal.

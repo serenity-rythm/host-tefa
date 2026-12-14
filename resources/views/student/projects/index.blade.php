@@ -13,10 +13,12 @@
             <p class="text-xs sm:text-sm text-sky-100">Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.</p>
         </div>
     </div>
+    @unless(auth()->user()->hasReachedProjectLimit())
     <a href="{{ route('projects.create') }}"
         class="inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#fe9a05] px-5 py-2.5 text-sm font-heading font-bold text-slate-950 hover:bg-amber-400 transition shadow shrink-0">
         + Ajukan Hosting Baru
     </a>
+    @endunless
 </div>
 
 @if($projects->isEmpty())
@@ -128,6 +130,10 @@
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <div class="mt-4">
+        {{ $projects->links() }}
     </div>
 @endif
 @endsection

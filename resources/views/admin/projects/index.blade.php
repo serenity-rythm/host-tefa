@@ -19,25 +19,49 @@
     </div>
 @endif
 
-<div class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Filter status">
-    <a href="{{ route('admin.projects.index') }}"
-        class="inline-flex items-center min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition {{ !$statusFilter ? 'bg-[#223e95] text-white border-[#223e95]' : 'bg-white text-slate-700 border-slate-300 hover:border-[#223e95]' }}">
-        Semua ({{ $counts->sum() }})
-    </a>
-    @foreach($statuses as $statusOption)
-        <a href="{{ route('admin.projects.index', ['status' => $statusOption->value]) }}"
-            class="inline-flex items-center min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition {{ $statusFilter === $statusOption->value ? 'bg-[#223e95] text-white border-[#223e95]' : 'bg-white text-slate-700 border-slate-300 hover:border-[#223e95]' }}">
-            {{ $statusOption->label() }} ({{ $counts[$statusOption->value] ?? 0 }})
-        </a>
-    @endforeach
-</div>
+@include('admin._flash-details')
+
+<form method="GET" action="{{ route('admin.projects.index') }}" class="mb-4 flex flex-col sm:flex-row sm:items-end gap-3">
+    <div class="flex-1 sm:max-w-sm">
+        <label for="q" class="block text-xs font-medium text-slate-700 mb-1">Cari</label>
+        <input type="search" id="q" name="q" value="{{ $q }}" placeholder="Judul, subdomain, kelompok, mahasiswa"
+            class="w-full min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#223e95] focus:ring-[#223e95]">
+    </div>
+    <div class="w-full sm:w-72">
+        <label for="status-filter" class="block text-xs font-medium text-slate-700 mb-1">Filter status</label>
+        <select id="status-filter" name="status" onchange="this.form.submit()"
+            class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#223e95] focus:ring-[#223e95]">
+            <option value="" @selected(! $statusFilter)>Semua status ({{ $counts->sum() }})</option>
+            @foreach($statuses as $statusOption)
+                <option value="{{ $statusOption->value }}" @selected($statusFilter === $statusOption->value)>
+                    {{ $statusOption->label() }} ({{ $counts[$statusOption->value] ?? 0 }})
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <button type="submit" class="min-h-[44px] rounded-lg bg-[#223e95] px-4 py-2 text-sm font-heading font-semibold text-white">Cari</button>
+    @if($statusFilter || $q !== '')
+        <a href="{{ route('admin.projects.index') }}" class="inline-flex items-center min-h-[44px] text-sm font-medium text-[#223e95] hover:underline">Hapus filter</a>
+    @endif
+</form>
+
+<form id="bulk-form" method="POST" action="{{ route('admin.projects.bulk') }}" class="mb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 bg-white border border-slate-200 rounded-xl p-3">
+    @csrf
+    <label class="flex items-center gap-2 text-xs font-medium text-slate-700 min-h-[44px]"><input type="checkbox" id="select-all"> Pilih semua di halaman ini</label>
+    <input type="text" name="rejection_reason" placeholder="Alasan (wajib untuk Tolak)" maxlength="1000"
+        class="flex-1 min-w-[12rem] min-h-[44px] rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    <button type="submit" name="action" value="approve" onclick="return confirm('Setujui semua proyek terpilih?')" class="min-h-[44px] rounded-lg bg-emerald-600 px-3 py-2 text-xs font-heading font-bold text-white hover:bg-emerald-700">Setujui</button>
+    <button type="submit" name="action" value="reject" class="min-h-[44px] rounded-lg border border-amber-600 px-3 py-2 text-xs font-heading font-bold text-amber-800 hover:bg-amber-600 hover:text-white">Tolak</button>
+    <button type="submit" name="action" value="delete" onclick="return confirm('Hapus proyek terpilih beserta situs, folder, dan databasenya?')" class="min-h-[44px] rounded-lg border border-rose-600 px-3 py-2 text-xs font-heading font-bold text-rose-700 hover:bg-rose-600 hover:text-white">Hapus</button>
+</form>
 
 {{-- HP: kartu --}}
 <ul class="md:hidden space-y-3" aria-label="Daftar proyek">
     @forelse($projects as $project)
         <li class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
             <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
+                <input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check mt-1" aria-label="Pilih {{ $project->project_title }}">
+                <div class="min-w-0 flex-1">
                     <div class="font-semibold text-slate-900 break-words">{{ $project->project_title }}</div>
                     <div class="text-xs font-mono text-[#223e95] break-all">{{ $project->fullDomain() }}</div>
                 </div>
@@ -71,6 +95,7 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-slate-600 text-left">
                 <tr>
+                    <th scope="col" class="px-4 py-3.5 w-10"><span class="sr-only">Pilih</span></th>
                     <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Kelompok &amp; Mahasiswa</th>
                     <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Proyek &amp; Subdomain</th>
                     <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Stack / DB</th>
@@ -81,6 +106,7 @@
             <tbody class="divide-y divide-slate-200">
                 @forelse($projects as $project)
                     <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3.5"><input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check" aria-label="Pilih {{ $project->project_title }}"></td>
                         <td class="px-5 py-3.5">
                             <div class="font-semibold text-slate-900">{{ $project->group_name }}</div>
                             <div class="text-xs text-slate-600 break-all">{{ $project->user->name }} ({{ $project->user->email }})</div>
@@ -114,7 +140,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="px-4 py-8 text-center text-slate-600">Tidak ada proyek pada filter ini.</td>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-600">Tidak ada proyek pada filter ini.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -125,4 +151,8 @@
 <div class="mt-4">
     {{ $projects->links() }}
 </div>
+<script>
+    document.getElementById('select-all')?.addEventListener('change', e =>
+        document.querySelectorAll('.row-check').forEach(c => { if (c.offsetParent !== null) c.checked = e.target.checked; }));
+</script>
 @endsection

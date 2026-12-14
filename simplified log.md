@@ -1,16 +1,4 @@
 ```diff
-LOG UPDATE 07/12/2026 - Remove Sakuga VFX
-
-* CHANGED: Success message is always the plain green banner (no toast)
-* CHANGED: Submit buttons on the apply and re-upload forms are normal buttons
-* CHANGED: Upload forms submit normally; errors show in the top error banner
-* CHANGED: Student apply and re-upload no longer return JSON, they redirect
-- REMOVED: Sakuga VFX toast, button and progress bar components
-- REMOVED: Upload progress bar while sending a .zip
-- REMOVED: public/sakuga-vfx folder and the sakuga loader partial
-```
-
-```diff
 LOG UPDATE 07/12/2026 - Approval-Gated Uploads & Cleaner User View
 
 + NEW: Re-upload requests: once a site is live, students send new code (.zip or Git) for admin approval. The site keeps running its current version until then

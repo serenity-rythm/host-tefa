@@ -3,8 +3,11 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Enums\ProjectStack;
+use App\Services\Hosting\ArchiveSecurityValidator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
+use Throwable;
 
 trait HasProjectValidationRules
 {
@@ -60,10 +63,45 @@ trait HasProjectValidationRules
                 'nullable',
                 'string',
                 'max:500',
-                'regex:/^(https:\/\/|git@)[a-zA-Z0-9._~:\/@-]+$/',
+                'regex:/^https:\/\/[a-zA-Z0-9._~:\/@-]+$/',
             ],
-            'git_branch' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9._\/-]+$/'],
-            'start_command' => ['nullable', 'string', 'max:255'],
+            'git_branch' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9][a-zA-Z0-9._\/-]*$/'],
+            'start_command' => ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9._:$=\/\s-]+$/'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    protected function archiveValidationCallbacks(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $archiveValidator = app(ArchiveSecurityValidator::class);
+
+                if ($this->input('source_type') === 'git' && filled($this->input('git_url'))) {
+                    try {
+                        $archiveValidator->validateGitUrl((string) $this->input('git_url'));
+                    } catch (Throwable $e) {
+                        $validator->errors()->add('git_url', $e->getMessage());
+                    }
+                }
+
+                if ($this->input('source_type') === 'zip' && $this->hasFile('zip_file')) {
+                    $file = $this->file('zip_file');
+                    if ($file && $file->isValid()) {
+                        try {
+                            $archiveValidator->validateZipFile($file->getRealPath());
+                        } catch (Throwable $e) {
+                            $validator->errors()->add('zip_file', $e->getMessage());
+                        }
+                    }
+                }
+            },
         ];
     }
 
@@ -76,7 +114,9 @@ trait HasProjectValidationRules
             'subdomain.regex' => 'Subdomain hanya boleh huruf kecil, angka, dan tanda hubung (-) di tengah (3-40 karakter).',
             'subdomain.unique' => 'Nama subdomain ini sudah digunakan atau sedang diajukan kelompok lain.',
             'subdomain.not_in' => 'Nama subdomain ini dicadangkan oleh sistem.',
-            'git_url.regex' => 'Format URL Git harus diawali https:// atau git@.',
+            'git_url.regex' => 'Format URL Git harus menggunakan https:// yang valid.',
+            'git_branch.regex' => 'Nama branch Git tidak valid.',
+            'start_command.regex' => 'Start command hanya boleh berisi huruf, angka, spasi, dan karakter perintah aman (._:$=/-).',
         ];
     }
 }

@@ -9,6 +9,8 @@ class StoreProjectRequest extends FormRequest
 {
     use HasProjectValidationRules;
 
+    public const LIMIT_MESSAGE = 'Satu akun hanya dapat memiliki satu pengajuan hosting. Hubungi admin bila perlu mengganti atau menghapus pengajuan Anda.';
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -25,6 +27,21 @@ class StoreProjectRequest extends FormRequest
     public function rules(): array
     {
         return $this->baseProjectRules(null, true);
+    }
+
+    /**
+     * @return array<int, callable(\Illuminate\Validation\Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (\Illuminate\Validation\Validator $validator): void {
+                if ($this->user()?->hasReachedProjectLimit()) {
+                    $validator->errors()->add('project_limit', self::LIMIT_MESSAGE);
+                }
+            },
+            ...$this->archiveValidationCallbacks(),
+        ];
     }
 
     /**

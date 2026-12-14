@@ -9,20 +9,37 @@ use App\Jobs\ProvisionProjectJob;
 use App\Jobs\RedeployProjectJob;
 use App\Models\Project;
 use App\Models\ProjectUpdateRequest;
+use App\Services\Hosting\ArchiveSecurityValidator;
+use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectReviewController extends Controller
 {
     public function index(Request $request): View
     {
         $statusFilter = $request->query('status');
+        $statusFilter = is_string($statusFilter) && ProjectStatus::tryFrom($statusFilter) ? $statusFilter : null;
+
+        $q = Search::clean($request->query('q'));
 
         $query = Project::with(['user', 'pendingUpdateRequest'])->latest();
-        if ($statusFilter && ProjectStatus::tryFrom($statusFilter)) {
+        if ($statusFilter) {
             $query->where('status', $statusFilter);
+        }
+        if ($q !== '') {
+            $needle = Search::needle($q);
+            $query->where(function ($w) use ($q, $needle) {
+                Search::apply($w, $q, ['projects.project_title', 'projects.subdomain', 'projects.group_name', 'projects.team_members']);
+                $w->orWhereHas('user', fn ($u) => $u
+                    ->whereRaw("users.name LIKE ? ESCAPE '!'", [$needle])
+                    ->orWhereRaw("users.email LIKE ? ESCAPE '!'", [$needle]));
+            });
         }
 
         $projects = $query->paginate(15)->withQueryString();
@@ -39,41 +56,126 @@ class ProjectReviewController extends Controller
             'counts' => $counts,
             'pendingUpdates' => $pendingUpdates,
             'statusFilter' => $statusFilter,
+            'q' => $q,
             'statuses' => ProjectStatus::cases(),
         ]);
     }
 
-    public function show(Project $project): View
+    public function show(Project $project, ArchiveSecurityValidator $validator): View
     {
-        $project->load(['user', 'approver', 'deploymentLogs.triggeredBy', 'updateRequests.reviewer']);
+        $project->load([
+            'user',
+            'approver',
+            'deploymentLogs' => fn ($query) => $query->limit(50),
+            'deploymentLogs.triggeredBy',
+            'updateRequests.reviewer',
+        ]);
+
+        $pendingUpdate = $project->updateRequests->firstWhere('status', ProjectUpdateRequest::PENDING);
 
         return view('admin.projects.show', [
             'project' => $project,
-            'pendingUpdate' => $project->updateRequests->firstWhere('status', ProjectUpdateRequest::PENDING),
+            'pendingUpdate' => $pendingUpdate,
+            'sourceReview' => $this->buildSourceReview(
+                $validator, $project->source_type, $project->zip_path, $project->git_url, $project->git_branch
+            ),
+            'pendingSourceReview' => $pendingUpdate
+                ? $this->buildSourceReview(
+                    $validator, $pendingUpdate->source_type, $pendingUpdate->zip_path, $pendingUpdate->git_url, $pendingUpdate->git_branch
+                )
+                : null,
             'phpmyadminUrl' => config('hosting.phpmyadmin_url'),
+        ]);
+    }
+
+    /**
+     * Unduh arsip .zip yang diunggah mahasiswa untuk proyek ini (hanya admin, lewat middleware 'admin').
+     */
+    public function downloadZip(Request $request, Project $project): StreamedResponse
+    {
+        abort_unless($project->source_type === 'zip' && $this->isStoredUpload($project->zip_path), 404);
+
+        $project->recordLog('zip_download', 'info', 'Admin mengunduh arsip .zip proyek untuk ditinjau.', null, $request->user()->id);
+
+        return $this->streamZip($project->zip_path, $project->subdomain);
+    }
+
+    /**
+     * Unduh arsip .zip dari pengajuan upload ulang.
+     */
+    public function downloadUpdateZip(Request $request, Project $project, ProjectUpdateRequest $updateRequest): StreamedResponse
+    {
+        abort_unless($updateRequest->project_id === $project->id, 404);
+        abort_unless($updateRequest->source_type === 'zip' && $this->isStoredUpload($updateRequest->zip_path), 404);
+
+        $project->recordLog('zip_download', 'info', 'Admin mengunduh arsip .zip pengajuan upload ulang untuk ditinjau.', null, $request->user()->id);
+
+        return $this->streamZip($updateRequest->zip_path, $project->subdomain.'-upload-ulang-'.$updateRequest->id);
+    }
+
+    /**
+     * @return array{type: string, git_url: ?string, git_branch: ?string, git_link: ?string, zip_report: ?array, zip_missing: bool}
+     */
+    private function buildSourceReview(ArchiveSecurityValidator $validator, ?string $type, ?string $zipPath, ?string $gitUrl, ?string $gitBranch): array
+    {
+        $isZip = $type === 'zip';
+        $zipExists = $isZip && $this->isStoredUpload($zipPath);
+
+        return [
+            'type' => $isZip ? 'zip' : 'git',
+            'git_url' => $isZip ? null : $gitUrl,
+            'git_branch' => $isZip ? null : ($gitBranch ?: 'main'),
+            'git_link' => $isZip ? null : $validator->gitBrowseUrl($gitUrl, $gitBranch),
+            'zip_report' => $zipExists ? $validator->inspectZipContents(Storage::disk('local')->path($zipPath)) : null,
+            'zip_missing' => $isZip && ! $zipExists,
+        ];
+    }
+
+    private function isStoredUpload(?string $path): bool
+    {
+        return is_string($path)
+            && str_starts_with($path, 'project-uploads/')
+            && ! str_contains($path, '..')
+            && Storage::disk('local')->exists($path);
+    }
+
+    private function streamZip(string $path, string $baseName): StreamedResponse
+    {
+        return Storage::disk('local')->download($path, Str::slug($baseName).'.zip', [
+            'Content-Type' => 'application/zip',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
     public function approve(Request $request, Project $project): RedirectResponse
     {
-        if (! in_array($project->status, [ProjectStatus::PendingApproval, ProjectStatus::Rejected], true)) {
+        if (! $this->approveProject($project, $request->user()->id)) {
             return back()->with('error', 'Hanya proyek berstatus Menunggu Persetujuan atau Ditolak yang dapat di-approve.');
+        }
+
+        return redirect()
+            ->route('admin.projects.show', $project)
+            ->with('success', 'Proyek disetujui! Status berubah menjadi Queued dan diproses di Queue Worker.');
+    }
+
+    private function approveProject(Project $project, int $adminId): bool
+    {
+        if (! in_array($project->status, [ProjectStatus::PendingApproval, ProjectStatus::Rejected], true)) {
+            return false;
         }
 
         $project->update([
             'status' => ProjectStatus::Queued,
-            'approved_by' => $request->user()->id,
+            'approved_by' => $adminId,
             'approved_at' => now(),
             'rejection_reason' => null,
             'last_error' => null,
         ]);
 
-        $project->recordLog('approve', 'info', 'Pengajuan disetujui admin. Tugas dikirim ke Queue Worker.', null, $request->user()->id);
-        ProvisionProjectJob::dispatch($project->id, $request->user()->id);
+        $project->recordLog('approve', 'info', 'Pengajuan disetujui admin. Tugas dikirim ke Queue Worker.', null, $adminId);
+        ProvisionProjectJob::dispatch($project->id, $adminId);
 
-        return redirect()
-            ->route('admin.projects.show', $project)
-            ->with('success', 'Proyek disetujui! Status berubah menjadi Queued dan diproses di Queue Worker.');
+        return true;
     }
 
     public function reject(Request $request, Project $project): RedirectResponse
@@ -84,16 +186,21 @@ class ProjectReviewController extends Controller
             'rejection_reason.required' => 'Alasan penolakan wajib diisi agar mahasiswa bisa memperbaiki pengajuan.',
         ]);
 
-        $project->update([
-            'status' => ProjectStatus::Rejected,
-            'rejection_reason' => $data['rejection_reason'],
-        ]);
-
-        $project->recordLog('reject', 'info', 'Pengajuan ditolak admin: '.$data['rejection_reason'], null, $request->user()->id);
+        $this->rejectProject($project, $data['rejection_reason'], $request->user()->id);
 
         return redirect()
             ->route('admin.projects.show', $project)
             ->with('success', 'Pengajuan ditolak dan catatan dikembalikan ke mahasiswa.');
+    }
+
+    private function rejectProject(Project $project, string $reason, int $adminId): void
+    {
+        $project->update([
+            'status' => ProjectStatus::Rejected,
+            'rejection_reason' => $reason,
+        ]);
+
+        $project->recordLog('reject', 'info', 'Pengajuan ditolak admin: '.$reason, null, $adminId);
     }
 
     public function approveUpdate(Request $request, Project $project, ProjectUpdateRequest $updateRequest): RedirectResponse
@@ -118,8 +225,8 @@ class ProjectReviewController extends Controller
         $project->update([
             'source_type' => $updateRequest->source_type,
             'zip_path' => $isZip ? $updateRequest->zip_path : null,
-            'git_url' => $isZip ? $project->git_url : $updateRequest->git_url,
-            'git_branch' => $isZip ? $project->git_branch : ($updateRequest->git_branch ?: $project->git_branch),
+            'git_url' => $isZip ? null : $updateRequest->git_url,
+            'git_branch' => $isZip ? ($project->git_branch ?: 'main') : ($updateRequest->git_branch ?: $project->git_branch),
             'start_command' => $updateRequest->start_command ?: $project->start_command,
             'status' => ProjectStatus::Queued,
             'last_error' => null,
@@ -199,15 +306,73 @@ class ProjectReviewController extends Controller
 
     public function destroy(Request $request, Project $project): RedirectResponse
     {
-        $project->update([
-            'status' => ProjectStatus::Deleting,
-        ]);
-
-        $project->recordLog('delete', 'info', 'Admin menghapus proyek. Membersihkan site, folder, dan database di VM 2.', null, $request->user()->id);
-        DeleteProjectJob::dispatch($project->id, $request->user()->id);
+        if (! $this->deleteProject($project, $request->user()->id)) {
+            return back()->with('error', 'Proyek sedang diproses atau dihapus. Tunggu hingga proses selesai.');
+        }
 
         return redirect()
             ->route('admin.projects.index')
             ->with('success', 'Proses penghapusan situs, folder, dan database di VM 2 sedang dijalankan.');
+    }
+
+    private function deleteProject(Project $project, int $adminId): bool
+    {
+        if (in_array($project->status, [ProjectStatus::Deleting, ProjectStatus::Provisioning], true)) {
+            return false;
+        }
+
+        $project->update([
+            'status' => ProjectStatus::Deleting,
+        ]);
+
+        $project->recordLog('delete', 'info', 'Admin menghapus proyek. Membersihkan site, folder, dan database di VM 2.', null, $adminId);
+        DeleteProjectJob::dispatch($project->id, $adminId);
+
+        return true;
+    }
+
+    /**
+     * Aksi massal dari daftar proyek: approve, tolak (dengan alasan), atau hapus.
+     * Proyek yang tidak memenuhi syarat dilewati dan dilaporkan.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['approve', 'reject', 'delete'])],
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+            'rejection_reason' => ['nullable', 'required_if:action,reject', 'string', 'min:5', 'max:1000'],
+        ], [
+            'ids.required' => 'Pilih minimal satu proyek.',
+            'ids.min' => 'Pilih minimal satu proyek.',
+            'rejection_reason.required_if' => 'Alasan penolakan wajib diisi untuk menolak proyek terpilih.',
+        ]);
+
+        $adminId = $request->user()->id;
+        $done = 0;
+        $skipped = [];
+
+        foreach (Project::whereIn('id', $data['ids'])->get() as $project) {
+            $ok = false;
+            if ($data['action'] === 'approve') {
+                $ok = $this->approveProject($project, $adminId);
+            } elseif ($data['action'] === 'delete') {
+                $ok = $this->deleteProject($project, $adminId);
+            } elseif ($project->status === ProjectStatus::PendingApproval) {
+                $this->rejectProject($project, $data['rejection_reason'], $adminId);
+                $ok = true;
+            }
+
+            if ($ok) {
+                $done++;
+            } else {
+                $skipped[] = $project->subdomain.' ('.$project->status->label().')';
+            }
+        }
+
+        $label = ['approve' => 'proyek disetujui', 'reject' => 'proyek ditolak', 'delete' => 'proyek dalam proses penghapusan'][$data['action']];
+        $redirect = back()->with($done ? 'success' : 'error', "{$done} {$label}".($skipped ? ', '.count($skipped).' dilewati karena statusnya tidak sesuai.' : '.'));
+
+        return $skipped ? $redirect->with('import_problems', $skipped) : $redirect;
     }
 }

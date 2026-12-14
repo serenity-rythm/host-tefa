@@ -17,7 +17,7 @@
     </span>
 </div>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:p-6">
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6 min-w-0">
         <div class="bg-white border border-slate-200 border-t-4 border-t-[#223e95] rounded-2xl shadow-sm p-4 sm:p-6">
             <h2 class="font-heading text-base font-bold text-[#142559] mb-4">Detail Pengajuan</h2>
@@ -40,12 +40,11 @@
                 </div>
                 <div class="sm:col-span-2">
                     <dt class="text-slate-600">Sumber Kode</dt>
-                    <dd class="font-mono text-xs mt-0.5 break-all">
-                        @if($project->source_type === 'git')
-                            Git ({{ $project->git_branch }}): {{ $project->git_url }}
-                        @else
-                            Upload ZIP: {{ $project->zip_path ?: '-' }}
-                        @endif
+                    <dd class="mt-1">
+                        @include('admin.projects._source-review', [
+                            'review' => $sourceReview,
+                            'downloadUrl' => route('admin.projects.zip', $project),
+                        ])
                     </dd>
                 </div>
                 @if($project->description)
@@ -71,7 +70,12 @@
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-4">
                     <div class="sm:col-span-2 min-w-0">
                         <dt class="text-slate-600">Sumber kode baru</dt>
-                        <dd class="font-mono text-xs break-all">{{ $pendingUpdate->sourceSummary() }}</dd>
+                        <dd class="mt-1">
+                            @include('admin.projects._source-review', [
+                                'review' => $pendingSourceReview,
+                                'downloadUrl' => route('admin.projects.update-request.zip', [$project, $pendingUpdate]),
+                            ])
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-slate-600">Dikirim</dt>

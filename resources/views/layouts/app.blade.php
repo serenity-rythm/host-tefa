@@ -81,14 +81,20 @@
                             class="px-3 py-2 rounded-lg transition {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
                             Proyek Saya
                         </a>
-                        <a href="{{ route('projects.create') }}"
-                            class="px-3 py-2 rounded-lg transition {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
-                            + Ajukan Hosting
-                        </a>
+                        @unless(auth()->user()->hasReachedProjectLimit())
+                            <a href="{{ route('projects.create') }}"
+                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
+                                + Ajukan Hosting
+                            </a>
+                        @endunless
                         @if(auth()->user()->isAdmin())
                             <a href="{{ route('admin.projects.index') }}"
-                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'bg-sky-500/20 text-sky-100 border border-sky-400/30 hover:bg-sky-500/30' }}">
+                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.projects.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'bg-sky-500/20 text-sky-100 border border-sky-400/30 hover:bg-sky-500/30' }}">
                                 Panel Admin
+                            </a>
+                            <a href="{{ route('admin.users.index') }}"
+                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.users.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'bg-sky-500/20 text-sky-100 border border-sky-400/30 hover:bg-sky-500/30' }}">
+                                Pengguna
                             </a>
                         @endif
                         <a href="{{ route('profile.edit') }}"
@@ -124,9 +130,6 @@
                     </button>
                 @else
                     <a href="{{ route('login') }}" class="text-slate-100 hover:text-white font-medium px-3 py-2">Masuk</a>
-                    <a href="{{ route('register') }}" class="px-4 py-2 rounded-lg bg-[#fe9a05] text-slate-950 hover:bg-amber-400 font-semibold transition">
-                        Daftar
-                    </a>
                 @endauth
             </div>
         </nav>
@@ -138,14 +141,20 @@
                         class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white' : 'text-slate-100 hover:bg-white/10' }}">
                         Proyek Saya
                     </a>
-                    <a href="{{ route('projects.create') }}"
-                        class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-100 hover:bg-white/10' }}">
-                        + Ajukan Hosting
-                    </a>
+                    @unless(auth()->user()->hasReachedProjectLimit())
+                        <a href="{{ route('projects.create') }}"
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-100 hover:bg-white/10' }}">
+                            + Ajukan Hosting
+                        </a>
+                    @endunless
                     @if(auth()->user()->isAdmin())
                         <a href="{{ route('admin.projects.index') }}"
-                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-sky-100 hover:bg-white/10' }}">
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.projects.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-sky-100 hover:bg-white/10' }}">
                             Panel Admin
+                        </a>
+                        <a href="{{ route('admin.users.index') }}"
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-sky-100 hover:bg-white/10' }}">
+                            Pengguna
                         </a>
                     @endif
                     <a href="{{ route('profile.edit') }}"

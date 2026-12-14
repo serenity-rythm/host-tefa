@@ -1,39 +1,42 @@
-<x-guest-layout>
-    <form method="POST" action="{{ route('password.store') }}">
-        @csrf
+@extends('layouts.app')
 
-        <!-- Password Reset Token -->
-        <input type="hidden" name="token" value="{{ $request->route('token') }}">
+@section('title', 'Atur Password Baru - TEFA JOSS')
 
-        <!-- Email Address -->
+@section('content')
+<div class="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl shadow-md p-5 sm:p-7 sm:mt-4 border-t-4 border-t-[#fe9a05]">
+    <div class="flex items-center gap-3 mb-5">
+        <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-10 w-10 object-contain shrink-0">
         <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email', $request->email)" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <h1 class="font-heading text-xl font-bold text-[#142559]">Atur Password Baru</h1>
+            <p class="text-xs text-slate-600">Minimal 8 karakter.</p>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ route('password.store') }}" class="space-y-4">
+        @csrf
+        <input type="hidden" name="token" value="{{ $token }}">
+
+        <div>
+            <label for="rp-email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <input type="email" id="rp-email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" value="{{ old('email', $email) }}" required
+                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#223e95] focus:ring-2 focus:ring-[#223e95]/20 focus:outline-none">
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="new-password" />
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div>
+            <label for="rp-pass" class="block text-sm font-medium text-slate-700 mb-1">Password Baru</label>
+            <input type="password" id="rp-pass" name="password" autocomplete="new-password" required autofocus
+                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#223e95] focus:ring-2 focus:ring-[#223e95]/20 focus:outline-none">
         </div>
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-
-            <x-text-input id="password_confirmation" class="block mt-1 w-full"
-                                type="password"
-                                name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        <div>
+            <label for="rp-pass2" class="block text-sm font-medium text-slate-700 mb-1">Konfirmasi Password</label>
+            <input type="password" id="rp-pass2" name="password_confirmation" autocomplete="new-password" required
+                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-[#223e95] focus:ring-2 focus:ring-[#223e95]/20 focus:outline-none">
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Reset Password') }}
-            </x-primary-button>
-        </div>
+        <button type="submit" class="w-full min-h-[44px] rounded-lg bg-[#223e95] py-2.5 text-sm font-heading font-bold text-white hover:bg-[#142559] transition">
+            Simpan Password
+        </button>
     </form>
-</x-guest-layout>
+</div>
+@endsection

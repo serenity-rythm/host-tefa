@@ -10,7 +10,7 @@
             <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-9 w-9 object-contain shrink-0">
             <div>
                 <h1 class="font-heading text-2xl font-bold text-[#142559]">Formulir Pengajuan Hosting PBL</h1>
-                <p class="text-sm text-slate-500">Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server.</p>
+                <p class="text-sm text-slate-600">Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server.</p>
             </div>
         </div>
     </div>

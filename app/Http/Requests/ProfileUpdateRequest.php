@@ -30,6 +30,13 @@ class ProfileUpdateRequest extends FormRequest
                 'email',
                 'max:160',
                 Rule::unique(User::class)->ignore($this->user()->id),
+                // Mahasiswa yang mengganti email wajib memakai email kampus.
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $user = $this->user();
+                    if (! $user->isAdmin() && strtolower((string) $value) !== strtolower($user->email) && ! \App\Rules\CampusEmail::passes((string) $value)) {
+                        $fail('Gunakan email kampus (@'.implode(', @', \App\Rules\CampusEmail::domains()).').');
+                    }
+                },
             ],
             'nim_or_nidn' => ['nullable', 'string', 'max:40'],
             'phone' => ['nullable', 'string', 'max:30'],

@@ -14,6 +14,7 @@ class ExampleTest extends TestCase
     {
         $this->get('/')->assertRedirect(route('login'));
         $this->get(route('login'))->assertStatus(200)->assertSee('TEFA JOSS');
-        $this->get(route('register'))->assertStatus(200)->assertSee('TEFA JOSS');
+        $this->get('/register')->assertStatus(404);
+        $this->post('/register', [])->assertStatus(404);
     }
 }

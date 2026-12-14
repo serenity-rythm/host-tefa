@@ -9,8 +9,11 @@ use RuntimeException;
 class AaPanelClient
 {
     private string $baseUrl;
+
     private string $apiKey;
+
     private bool $verifySsl;
+
     private int $timeout;
 
     public function __construct()
@@ -27,7 +30,7 @@ class AaPanelClient
 
         return [
             'request_time' => $time,
-            'request_token' => md5($time . md5($this->apiKey)),
+            'request_token' => md5($time.md5($this->apiKey)),
         ];
     }
 
@@ -46,13 +49,19 @@ class AaPanelClient
     {
         $response = $this->client()
             ->asForm()
-            ->post($this->baseUrl . $endpoint, array_merge($this->authPayload(), $params));
+            ->post($this->baseUrl.$endpoint, array_merge($this->authPayload(), $params));
 
         if (! $response->successful()) {
             throw new RuntimeException("aaPanel HTTP {$response->status()} on {$endpoint}");
         }
 
-        return $response->json() ?? [];
+        $data = $response->json() ?? [];
+
+        if (isset($data['status']) && $data['status'] === false) {
+            throw new RuntimeException((string) ($data['msg'] ?? "aaPanel mengembalikan error pada {$endpoint}."));
+        }
+
+        return $data;
     }
 
     public function createSite(
@@ -80,31 +89,41 @@ class AaPanelClient
         return $this->post('/site?action=AddSite', $payload);
     }
 
-        public function uploadFile(string $remoteDir, string $localFilePath, string $remoteFileName): array
+    public function uploadFile(string $remoteDir, string $localFilePath, string $remoteFileName): array
     {
         $auth = $this->authPayload();
-    
-        $response = $this->client()
-            ->attach('blob', file_get_contents($localFilePath), $remoteFileName)
-            ->post($this->baseUrl . '/files?action=upload', [
-                'request_time' => $auth['request_time'],
-                'request_token' => $auth['request_token'],
-                'f_path' => $remoteDir,
-                'f_name' => $remoteFileName,
-                'f_size' => filesize($localFilePath),
-                'f_start' => 0,
-            ]);
-    
+        $stream = fopen($localFilePath, 'rb');
+        if ($stream === false) {
+            throw new RuntimeException('Gagal membuka file lokal untuk diunggah ke aaPanel.');
+        }
+
+        try {
+            $response = $this->client()
+                ->attach('blob', $stream, $remoteFileName)
+                ->post($this->baseUrl.'/files?action=upload', [
+                    'request_time' => $auth['request_time'],
+                    'request_token' => $auth['request_token'],
+                    'f_path' => $remoteDir,
+                    'f_name' => $remoteFileName,
+                    'f_size' => filesize($localFilePath),
+                    'f_start' => 0,
+                ]);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
         if (! $response->successful()) {
             throw new RuntimeException("aaPanel file upload failed with HTTP {$response->status()}");
         }
-    
+
         $data = $response->json() ?? [];
-    
+
         if (isset($data['status']) && $data['status'] === false) {
-            throw new RuntimeException($data['msg'] ?? 'aaPanel menolak upload file.');
+            throw new RuntimeException((string) ($data['msg'] ?? 'aaPanel menolak upload file.'));
         }
-    
+
         return $data;
     }
 

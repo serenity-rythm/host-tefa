@@ -10,9 +10,9 @@ use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
 use App\Models\ProjectUpdateRequest;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -27,13 +27,17 @@ class ProjectController extends Controller
             ->projects()
             ->with('pendingUpdateRequest')
             ->latest()
-            ->get();
+            ->paginate(12);
 
         return view('student.projects.index', compact('projects'));
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
+        if ($request->user()->hasReachedProjectLimit()) {
+            return redirect()->route('projects.index')->with('error', StoreProjectRequest::LIMIT_MESSAGE);
+        }
+
         return view('student.projects.create', [
             'stacks' => ProjectStack::cases(),
             'baseDomain' => config('hosting.base_domain'),
@@ -41,7 +45,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function store(StoreProjectRequest $request): RedirectResponse|JsonResponse
+    public function store(StoreProjectRequest $request): RedirectResponse
     {
         $data = $request->validated();
         $zipPath = null;
@@ -54,7 +58,14 @@ class ProjectController extends Controller
             );
         }
 
-        $project = Project::create([
+        $project = DB::transaction(function () use ($request, $data, $zipPath) {
+            // Kunci baris akun agar dua permintaan bersamaan tidak lolos batas pengajuan.
+            $user = \App\Models\User::whereKey($request->user()->id)->lockForUpdate()->first();
+            if ($user->hasReachedProjectLimit()) {
+                return null;
+            }
+
+            return Project::create([
             'user_id' => $request->user()->id,
             'group_name' => $data['group_name'],
             'team_members' => $data['team_members'] ?? null,
@@ -70,7 +81,16 @@ class ProjectController extends Controller
             'git_branch' => ($data['git_branch'] ?? null) ?: 'main',
             'start_command' => $data['start_command'] ?? null,
             'status' => ProjectStatus::PendingApproval,
-        ]);
+            ]);
+        });
+
+        if ($project === null) {
+            if ($zipPath) {
+                Storage::disk('local')->delete($zipPath);
+            }
+
+            return redirect()->route('projects.index')->with('error', StoreProjectRequest::LIMIT_MESSAGE);
+        }
 
         $project->recordLog('submit', 'info', 'Pengajuan hosting disimpan. Menunggu persetujuan admin.', null, $request->user()->id);
 
@@ -83,7 +103,10 @@ class ProjectController extends Controller
     {
         $this->authorizeOwnership($request, $project);
 
-        $project->load(['deploymentLogs', 'updateRequests']);
+        $project->load([
+            'deploymentLogs' => fn ($query) => $query->limit(30),
+            'updateRequests',
+        ]);
 
         // Mahasiswa hanya menerima ringkasan ramah; pesan mentah server tetap khusus admin.
         $history = $project->deploymentLogs
@@ -169,7 +192,7 @@ class ProjectController extends Controller
      * Upload ulang kode untuk situs yang sudah aktif TIDAK langsung berjalan.
      * Pengajuan disimpan terpisah, situs lama tetap aktif, dan admin yang memutuskan.
      */
-    public function requestUpdate(RequestProjectUpdateRequest $request, Project $project): RedirectResponse|JsonResponse
+    public function requestUpdate(RequestProjectUpdateRequest $request, Project $project): RedirectResponse
     {
         $data = $request->validated();
         $zipPath = null;
@@ -182,18 +205,31 @@ class ProjectController extends Controller
             );
         }
 
-        $project->updateRequests()->create([
-            'user_id' => $request->user()->id,
-            'source_type' => $data['source_type'],
-            'zip_path' => $zipPath,
-            'git_url' => $data['source_type'] === 'git' ? ($data['git_url'] ?? null) : null,
-            'git_branch' => $data['source_type'] === 'git' ? (($data['git_branch'] ?? null) ?: ($project->git_branch ?: 'main')) : null,
-            'start_command' => $data['start_command'] ?? null,
-            'note' => $data['note'] ?? null,
-            'status' => ProjectUpdateRequest::PENDING,
-        ]);
+        try {
+            DB::transaction(function () use ($request, $project, $data, $zipPath): void {
+                $locked = Project::query()->whereKey($project->id)->lockForUpdate()->firstOrFail();
+                abort_unless($locked->canRequestUpdate(), 403, 'Masih ada pengajuan upload ulang yang menunggu persetujuan admin.');
 
-        $project->recordLog('update_request', 'info', 'Mahasiswa mengajukan upload ulang kode. Menunggu persetujuan admin.', null, $request->user()->id);
+                $locked->updateRequests()->create([
+                    'user_id' => $request->user()->id,
+                    'source_type' => $data['source_type'],
+                    'zip_path' => $zipPath,
+                    'git_url' => $data['source_type'] === 'git' ? ($data['git_url'] ?? null) : null,
+                    'git_branch' => $data['source_type'] === 'git' ? (($data['git_branch'] ?? null) ?: ($locked->git_branch ?: 'main')) : null,
+                    'start_command' => $data['start_command'] ?? null,
+                    'note' => $data['note'] ?? null,
+                    'status' => ProjectUpdateRequest::PENDING,
+                ]);
+
+                $locked->recordLog('update_request', 'info', 'Mahasiswa mengajukan upload ulang kode. Menunggu persetujuan admin.', null, $request->user()->id);
+            });
+        } catch (\Throwable $e) {
+            if ($zipPath && Storage::disk('local')->exists($zipPath)) {
+                Storage::disk('local')->delete($zipPath);
+            }
+
+            throw $e;
+        }
 
         return redirect()
             ->route('projects.show', $project)

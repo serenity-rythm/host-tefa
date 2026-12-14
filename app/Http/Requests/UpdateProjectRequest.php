@@ -39,6 +39,14 @@ class UpdateProjectRequest extends FormRequest
     }
 
     /**
+     * @return array<int, callable(\Illuminate\Validation\Validator): void>
+     */
+    public function after(): array
+    {
+        return $this->archiveValidationCallbacks();
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array

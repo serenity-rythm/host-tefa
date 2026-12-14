@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasProjectValidationRules;
 use App\Models\Project;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class RequestProjectUpdateRequest extends FormRequest
 {
+    use HasProjectValidationRules;
+
     public function authorize(): bool
     {
         /** @var Project|null $project */
@@ -44,12 +47,20 @@ class RequestProjectUpdateRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:500',
-                'regex:/^(https:\/\/|git@)[a-zA-Z0-9._~:\/@-]+$/',
+                'regex:/^https:\/\/[a-zA-Z0-9._~:\/@-]+$/',
             ],
-            'git_branch' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9._\/-]+$/'],
-            'start_command' => ['nullable', 'string', 'max:255'],
+            'git_branch' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9][a-zA-Z0-9._\/-]*$/'],
+            'start_command' => ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9._:$=\/\s-]+$/'],
             'note' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /**
+     * @return array<int, callable(\Illuminate\Validation\Validator): void>
+     */
+    public function after(): array
+    {
+        return $this->archiveValidationCallbacks();
     }
 
     /**
@@ -60,7 +71,9 @@ class RequestProjectUpdateRequest extends FormRequest
         return [
             'zip_file.required_if' => 'Pilih file .zip terbaru yang ingin diunggah.',
             'git_url.required_if' => 'URL repository Git wajib diisi.',
-            'git_url.regex' => 'Format URL Git harus diawali https:// atau git@.',
+            'git_url.regex' => 'Format URL Git harus menggunakan https:// yang valid.',
+            'git_branch.regex' => 'Nama branch Git tidak valid.',
+            'start_command.regex' => 'Start command hanya boleh berisi huruf, angka, spasi, dan karakter perintah aman (._:$=/-).',
         ];
     }
 }
