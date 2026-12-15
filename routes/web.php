@@ -55,6 +55,8 @@ Route::middleware(['auth', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/projects', [ProjectReviewController::class, 'index'])->name('projects.index');
+        Route::post('/aapanel/sync', [ProjectReviewController::class, 'syncAaPanel'])->name('aapanel.sync');
+        Route::post('/projects/cleanup-semester', [ProjectReviewController::class, 'cleanupSemester'])->name('projects.cleanup');
         Route::post('/projects/bulk', [ProjectReviewController::class, 'bulk'])->name('projects.bulk');
         Route::get('/projects/{project}', [ProjectReviewController::class, 'show'])->name('projects.show');
         Route::get('/projects/{project}/zip', [ProjectReviewController::class, 'downloadZip'])->name('projects.zip');

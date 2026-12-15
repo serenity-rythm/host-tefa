@@ -11,19 +11,19 @@
 @endphp
 
 @section('content')
-<div class="mb-6 rounded-2xl bg-gradient-to-r from-[#142559] to-[#223e95] p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-l-4 border-[#fe9a05]">
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex items-center gap-4 min-w-0">
-        <div class="h-14 w-14 rounded-2xl bg-[#fe9a05] text-slate-950 font-heading font-extrabold text-lg flex items-center justify-center shrink-0 shadow" aria-hidden="true">
+        <div class="h-14 w-14 rounded-xl bg-gradient-to-br from-[#142559] to-[#223e95] text-white font-heading font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true">
             {{ $initials ?: 'TJ' }}
         </div>
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-                <h1 class="font-heading text-xl sm:text-2xl font-bold break-words">{{ $user->name }}</h1>
-                <span class="px-2.5 py-0.5 text-[11px] rounded-full font-heading font-bold uppercase tracking-wide {{ $user->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-white/15 text-sky-100' }}">
+                <h1 class="font-heading text-2xl font-bold text-slate-900 break-words">{{ $user->name }}</h1>
+                <span class="px-2.5 py-0.5 text-[11px] rounded-md font-heading font-bold uppercase tracking-wide {{ $user->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-slate-100 text-slate-700' }}">
                     {{ $user->isAdmin() ? 'Admin' : 'Mahasiswa' }}
                 </span>
             </div>
-            <p class="text-xs sm:text-sm text-sky-100 break-all mt-0.5">
+            <p class="text-sm text-slate-600 break-all mt-0.5">
                 {{ $user->email }}
                 @if($user->nim_or_nidn)
                     &bull; NIM: <span class="font-mono">{{ $user->nim_or_nidn }}</span>
@@ -36,7 +36,7 @@
     </div>
 
     <a href="{{ $user->isAdmin() ? route('admin.projects.index') : route('projects.index') }}"
-        class="inline-flex items-center justify-center min-h-[44px] rounded-xl bg-white/15 border border-white/25 px-4 py-2.5 text-sm font-heading font-semibold text-white hover:bg-white/25 transition shrink-0">
+        class="inline-flex items-center justify-center min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition shrink-0">
         &larr; {{ $user->isAdmin() ? 'Ke Panel Admin' : 'Ke Proyek Saya' }}
     </a>
 </div>
@@ -44,7 +44,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6 min-w-0">
         {{-- Informasi Profil --}}
-        <section class="bg-white border border-slate-200 border-t-4 border-t-[#223e95] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="heading-profile-info">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="heading-profile-info">
             <div class="mb-4">
                 <h2 id="heading-profile-info" class="font-heading text-base font-bold text-[#142559]">Informasi Profil</h2>
                 <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Perbarui nama, email, identitas akademik, dan kelompok default akun Anda.</p>
@@ -115,7 +115,7 @@
         </section>
 
         {{-- Ubah Password --}}
-        <section class="bg-white border border-slate-200 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="heading-password">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="heading-password">
             <div class="mb-4">
                 <h2 id="heading-password" class="font-heading text-base font-bold text-[#142559]">Ubah Password</h2>
                 <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Gunakan password minimal 8 karakter untuk menjaga keamanan akun.</p>
@@ -162,7 +162,7 @@
 
     {{-- Ringkasan Akun --}}
     <div class="space-y-6 min-w-0">
-        <aside class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="heading-summary">
+        <aside class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="heading-summary">
             <h2 id="heading-summary" class="font-heading text-base font-bold text-[#142559] mb-4">Ringkasan Akun</h2>
 
             <dl class="space-y-3 text-sm">

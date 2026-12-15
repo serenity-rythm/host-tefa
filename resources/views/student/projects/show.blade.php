@@ -7,25 +7,20 @@
 @endphp
 
 @section('content')
-<div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div class="min-w-0">
-        <a href="{{ route('projects.index') }}" class="inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
-        <h1 class="font-heading text-2xl font-bold text-[#142559] mt-1 break-words">{{ $project->project_title }}</h1>
-        <p class="text-sm text-slate-600 break-words">{{ $project->group_name }} @if($project->team_members) &bull; {{ $project->team_members }} @endif</p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-3">
-        <span class="px-3 py-1 rounded-full text-xs font-semibold border {{ $project->status->badgeClasses() }}">
-            {{ $project->status->label() }}
+<a href="{{ route('projects.index') }}" class="mb-3 inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
+<x-page-header :title="$project->project_title" :subtitle="$project->group_name.($project->team_members ? ' • '.$project->team_members : '')">
+    <x-slot:actions>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->status->chipClasses() }}">
+            <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->label() }}
         </span>
         @if($project->isEditableByStudent())
             <a href="{{ route('projects.edit', $project) }}"
-                class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg bg-[#fe9a05] text-slate-950 text-sm font-heading font-bold hover:bg-amber-400 transition">
+                class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#142559] text-white text-sm font-semibold hover:bg-[#223e95] transition">
                 Edit Pengajuan
             </a>
         @endif
-    </div>
-</div>
+    </x-slot:actions>
+</x-page-header>
 
 @if($project->status === \App\Enums\ProjectStatus::PendingApproval)
     <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
@@ -58,7 +53,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6 min-w-0">
         {{-- Informasi hosting --}}
-        <section class="bg-white border border-slate-200 border-t-4 border-t-[#223e95] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-info">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-info">
             <h2 id="h-info" class="font-heading text-base font-bold text-[#142559] mb-4">Informasi Hosting</h2>
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div class="min-w-0">
@@ -99,7 +94,7 @@
 
         {{-- Upload ulang kode: SELALU lewat persetujuan admin --}}
         @if($pendingUpdate)
-            <section class="bg-white border border-amber-300 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-pending">
+            <section class="bg-white border border-amber-300 rounded-2xl p-4 sm:p-6" aria-labelledby="h-pending">
                 <h2 id="h-pending" class="font-heading text-base font-bold text-[#142559] mb-1">Upload Ulang Menunggu Persetujuan Admin</h2>
                 <p class="text-sm text-slate-700 mb-4">
                     Situs Anda tetap berjalan dengan versi saat ini. Kode baru baru akan dipasang setelah admin menyetujui.
@@ -129,7 +124,7 @@
                 </form>
             </section>
         @elseif($canRequestUpdate)
-            <section class="bg-white border border-slate-200 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-update">
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-update">
                 <h2 id="h-update" class="font-heading text-base font-bold text-[#142559] mb-3">Ajukan Upload Ulang Kode</h2>
 
                 <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="note">
@@ -153,7 +148,7 @@
                     </fieldset>
 
                     <div id="update-zip-box">
-                        <input type="file" name="zip_file" accept=".zip" aria-label="File proyek terbaru (.zip)"
+                        <input type="file" name="zip_file" accept=".zip" data-max-size="{{ config('hosting.max_zip_size_kb', 51200) * 1024 }}" data-hint="Maks. {{ round(config('hosting.max_zip_size_kb', 51200) / 1024) }} MB" aria-label="File proyek terbaru (.zip)"
                             class="w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:bg-[#223e95]/10 file:text-[#223e95] file:font-semibold">
                         <p class="mt-1 text-xs text-slate-600">Maksimal {{ round(config('hosting.max_zip_size_kb', 51200) / 1024) }} MB.</p>
                     </div>
@@ -196,7 +191,7 @@
 
         {{-- Perubahan subdomain / layanan: juga wajib persetujuan admin --}}
         @if($project->canStudentRedeploy())
-            <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-service">
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-service">
                 <h2 id="h-service" class="font-heading text-base font-bold text-[#142559] mb-1">Ajukan Perubahan Subdomain / Layanan</h2>
                 <p class="text-xs text-slate-600 mb-4">
                     Mengubah subdomain, stack, atau menambah layanan database membutuhkan persetujuan ulang admin.
@@ -234,7 +229,7 @@
 
     <div class="space-y-6 min-w-0">
         {{-- Database --}}
-        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-db">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-db">
             <h2 id="h-db" class="font-heading text-base font-bold text-[#142559] mb-3">Database</h2>
             @if(! $project->needs_database)
                 <p class="text-sm text-slate-600">Proyek ini tidak memakai layanan database MySQL.</p>
@@ -267,9 +262,9 @@
         </section>
 
         {{-- Riwayat yang aman untuk mahasiswa --}}
-        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-history">
+        <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-history">
             <h2 id="h-history" class="font-heading text-base font-bold text-[#142559] mb-3">Riwayat Status</h2>
-            <ol class="space-y-3 max-h-96 overflow-y-auto pr-1">
+            <ol class="space-y-3 max-h-96 pr-1" data-scroll-fade="56">
                 @forelse($history as $row)
                     <li class="border-l-2 pl-3 py-0.5 text-xs {{ $toneBorder[$row['summary']['tone']] }}">
                         <div class="font-semibold text-slate-800">{{ $row['summary']['text'] }}</div>

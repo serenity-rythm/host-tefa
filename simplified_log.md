@@ -1,4 +1,18 @@
 ```diff
+LOG UPDATE 15/12/2026 - Panel Admin Redesign & Matching UI
+
++ NEW: Panel Admin layout: 4 summary cards, status tabs with counts, search, Semester and Stack filters, numbered pagination
++ NEW: Bulk action bar (Setujui, Tolak, Hapus) that only shows when rows are selected
++ NEW: Semester on every project (Ganjil/Genap), filled automatically. Old projects are filled from their submission date (migration 2026_12_15_000001)
++ NEW: Sync aaPanel button and a server card with Online/Offline, RAM, Disk and active database count
++ NEW: Cleanup Semester: pick a semester, type HAPUS, all its projects are deleted from VM 2
++ NEW: Tests for semester, sync, server status and cleanup
+* CHANGED: Navbar order: Panel Admin, Pengguna, Proyek Saya, Ajukan Hosting. Profile opens from the name badge
+* CHANGED: Status dropdown became tabs. Gagal and Diproses tabs show only when they have projects
+* CHANGED: Same header and card style on Proyek Saya, project pages, forms, Pengguna and Profil
+* CHANGED: Admin list shows 10 rows per page and starts on the current semester
+! NOTE: SSL badge from the design is not shown because SSL status is not stored
+
 LOG UPDATE 09/12/2026 - Dropdown Filter, Laravel SSH Deploy, Admin Code Review Tools, Legacy Cleanup & Server Update Checklist
 
 + NEW: Migration for the subdomain unique index so it works with soft deletes (2026_12_09_000001)

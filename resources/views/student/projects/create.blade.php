@@ -4,16 +4,8 @@
 
 @section('content')
 <div class="max-w-3xl mx-auto">
-    <div class="mb-6">
-        <a href="{{ route('projects.index') }}" class="text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
-        <div class="flex items-center gap-3 mt-2">
-            <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-9 w-9 object-contain shrink-0">
-            <div>
-                <h1 class="font-heading text-2xl font-bold text-[#142559]">Formulir Pengajuan Hosting PBL</h1>
-                <p class="text-sm text-slate-600">Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server.</p>
-            </div>
-        </div>
-    </div>
+    <a href="{{ route('projects.index') }}" class="mb-3 inline-flex items-center text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
+    <x-page-header title="Formulir Pengajuan Hosting PBL" subtitle="Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server." />
 
     <div class="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="note">
         <p class="font-semibold mb-1">Catatan penting sebelum mengajukan</p>
@@ -25,7 +17,7 @@
     </div>
 
     <form method="POST" action="{{ route('projects.store') }}" enctype="multipart/form-data"
-        class="bg-white border border-slate-200 border-t-4 border-t-[#223e95] rounded-2xl shadow-sm p-4 sm:p-6 space-y-5">
+        class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5">
         @csrf
         @include('student.projects._form')
 

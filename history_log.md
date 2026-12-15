@@ -5,6 +5,35 @@ Newest entry first.
 
 ---
 
+## 2026-12-15 — Panel Admin redesign (reference screenshot) and matching UI across the site
+
+### Added
+
+- **New Panel Admin layout** (`resources/views/admin/projects/index.blade.php`): header with icon tile and two actions, four summary cards (Menunggu Verifikasi, Hosting Aktif, Ditolak / Revisi, aaPanel VM 2), status tabs with counts, search, Semester and Stack filters, a bulk-action bar that appears only when rows are selected, a table with Semester and dot-style status chips, and numbered pagination with a "Menampilkan x–y dari z" line.
+- **Semester on projects.** Migration `2026_12_15_000001_add_semester_to_projects_table.php` adds `projects.semester` and fills existing rows from their submission date. New projects get the current semester automatically. Ganjil = Aug–Jan, Genap = Feb–Jul (`Project::semesterFor()`, `Project::semesterOptions()`).
+- **Sync aaPanel** button (`POST admin/aapanel/sync`, `admin.aapanel.sync`): refreshes the server status card. In `mock` mode it says that no real check was made.
+- **Server status card**: `App\Services\Hosting\ServerStatus` reads RAM and disk from aaPanel (`/system?action=GetNetWork`, `/system?action=GetDiskInfo`), cached 60 seconds, 5 second timeout, so a dead aaPanel never stalls the page. States: Online, Offline, Simulasi (mock). `AaPanelClient::withTimeout()` added.
+- **Cleanup Semester** (`POST admin/projects/cleanup-semester`, `admin.projects.cleanup`): dialog to pick a semester and type `HAPUS`. Runs the same delete flow as the Hapus button for each project in that semester. Projects that are provisioning or already deleting are skipped and listed.
+- `<x-page-header>` component, `vendor/pagination/tefa.blade.php`, `ProjectStatus::shortLabel()/chipClasses()/dotClasses()`, `ProjectStack::shortLabel()`.
+- Tests: `tests/Feature/AdminPanelRedesignTest.php` (semester labels, auto semester, sync, server status online/offline, cleanup with confirmation, admin-only).
+
+### Changed
+
+- **Navbar**: Panel Admin, Pengguna, a divider, then Proyek Saya and Ajukan Hosting. Active tab gets a pill and an orange underline. The "Profil" tab is gone; the name and role badge open the profile. Mobile menu uses the same order.
+- Page background is lighter, cards are plain bordered (colored top accents removed).
+- Page headers on Proyek Saya, project detail (admin and student), apply and edit forms, Pengguna and Profil now share one header style instead of the gradient banners.
+- Status filter: the dropdown became tabs (Semua, Menunggu, Aktif, Ditolak). Gagal and Diproses tabs appear only when they have projects.
+- Admin list page size 15 → 10. The list defaults to the current semester; "Semester: Semua" shows everything.
+- The amber "upload ulang menunggu" banner moved into the first summary card and the status column.
+- `tests/Feature/AdminProjectFilterTest.php` rewritten for tabs, semester and stack filters.
+
+### Not done
+
+- No SSL column in the table: the app does not store SSL status, so showing a badge would be invented data.
+- Not run: PHP is not available in the build environment, so the test suite and migration have not been executed.
+
+---
+
 ## 2026-12-09 — Dropdown status filter, Laravel SSH deploy, admin code review tools, legacy cleanup and live-server update checklist
 
 ### Added

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ProjectStack;
 use App\Enums\ProjectStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeleteProjectJob;
@@ -10,6 +11,7 @@ use App\Jobs\RedeployProjectJob;
 use App\Models\Project;
 use App\Models\ProjectUpdateRequest;
 use App\Services\Hosting\ArchiveSecurityValidator;
+use App\Services\Hosting\ServerStatus;
 use App\Support\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,15 +23,42 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectReviewController extends Controller
 {
-    public function index(Request $request): View
+    /** Status yang digabung menjadi satu tab "Diproses". */
+    private const PROCESSING_STATUSES = ['queued', 'provisioning', 'deleting'];
+
+    public function index(Request $request, ServerStatus $serverStatus): View
     {
+        // Filter status: salah satu nilai ProjectStatus, atau "processing" (antrean + diproses + dihapus).
         $statusFilter = $request->query('status');
-        $statusFilter = is_string($statusFilter) && ProjectStatus::tryFrom($statusFilter) ? $statusFilter : null;
+        $statusFilter = is_string($statusFilter) && ($statusFilter === 'processing' || ProjectStatus::tryFrom($statusFilter))
+            ? $statusFilter
+            : null;
+
+        $stackRaw = $request->query('stack');
+        $stackFilter = is_string($stackRaw) && ProjectStack::tryFrom($stackRaw) ? $stackRaw : null;
+
+        // Semester: bawaan = semester berjalan, "all" = semua semester.
+        $semesters = Project::semesterOptions();
+        $currentSemester = Project::semesterFor();
+        $semesterRaw = $request->query('semester');
+        $semester = match (true) {
+            $semesterRaw === 'all' => null,
+            is_string($semesterRaw) && array_key_exists($semesterRaw, $semesters) => $semesterRaw,
+            default => $currentSemester,
+        };
 
         $q = Search::clean($request->query('q'));
 
         $query = Project::with(['user', 'pendingUpdateRequest'])->latest();
-        if ($statusFilter) {
+        if ($semester) {
+            $query->where('semester', $semester);
+        }
+        if ($stackFilter) {
+            $query->where('stack', $stackFilter);
+        }
+        if ($statusFilter === 'processing') {
+            $query->whereIn('status', self::PROCESSING_STATUSES);
+        } elseif ($statusFilter) {
             $query->where('status', $statusFilter);
         }
         if ($q !== '') {
@@ -42,23 +71,97 @@ class ProjectReviewController extends Controller
             });
         }
 
-        $projects = $query->paginate(15)->withQueryString();
+        $projects = $query->paginate(10)->withQueryString();
 
+        // Angka kartu dan tab mengikuti semester terpilih (bukan pencarian/stack).
         $counts = Project::query()
+            ->when($semester, fn ($p) => $p->where('semester', $semester))
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        $pendingUpdates = ProjectUpdateRequest::where('status', ProjectUpdateRequest::PENDING)->count();
+        $processing = collect(self::PROCESSING_STATUSES)->sum(fn ($status) => (int) ($counts[$status] ?? 0));
+        $failed = (int) ($counts[ProjectStatus::Failed->value] ?? 0);
+
+        $tabs = [
+            ['key' => null, 'label' => 'Semua', 'count' => (int) $counts->sum()],
+            ['key' => ProjectStatus::PendingApproval->value, 'label' => 'Menunggu', 'count' => (int) ($counts[ProjectStatus::PendingApproval->value] ?? 0)],
+            ['key' => ProjectStatus::Running->value, 'label' => 'Aktif', 'count' => (int) ($counts[ProjectStatus::Running->value] ?? 0)],
+            ['key' => ProjectStatus::Rejected->value, 'label' => 'Ditolak', 'count' => (int) ($counts[ProjectStatus::Rejected->value] ?? 0)],
+        ];
+        // Status lain hanya muncul bila ada isinya, supaya tampilan bawaan tetap ringkas.
+        if ($failed > 0 || $statusFilter === ProjectStatus::Failed->value) {
+            $tabs[] = ['key' => ProjectStatus::Failed->value, 'label' => 'Gagal', 'count' => $failed];
+        }
+        if ($processing > 0 || $statusFilter === 'processing') {
+            $tabs[] = ['key' => 'processing', 'label' => 'Diproses', 'count' => $processing];
+        }
 
         return view('admin.projects.index', [
             'projects' => $projects,
             'counts' => $counts,
-            'pendingUpdates' => $pendingUpdates,
+            'tabs' => $tabs,
+            'pendingUpdates' => ProjectUpdateRequest::where('status', ProjectUpdateRequest::PENDING)->count(),
             'statusFilter' => $statusFilter,
+            'stackFilter' => $stackFilter,
+            'stacks' => ProjectStack::cases(),
+            'semester' => $semester,
+            'semesters' => $semesters,
+            'currentSemester' => $currentSemester,
             'q' => $q,
-            'statuses' => ProjectStatus::cases(),
+            'server' => $serverStatus->get(),
+            'activeDatabases' => Project::where('status', ProjectStatus::Running)->whereNotNull('db_name')->count(),
         ]);
+    }
+
+    /**
+     * Segarkan status server aaPanel VM 2 (melewati cache).
+     */
+    public function syncAaPanel(ServerStatus $serverStatus): RedirectResponse
+    {
+        $status = $serverStatus->refresh();
+
+        return match ($status['state']) {
+            'online' => back()->with('success', 'aaPanel VM 2 terhubung. RAM '.($status['ram'] ?? '?').'%, Disk '.($status['disk'] ?? '?').'%.'),
+            'mock' => back()->with('success', 'Mode simulasi aktif (HOSTING_DRIVER=mock). Tidak ada koneksi ke aaPanel yang dicek.'),
+            default => back()->with('error', 'aaPanel VM 2 tidak dapat dihubungi: '.($status['error'] ?: 'tidak ada respons').'.'),
+        };
+    }
+
+    /**
+     * Cleanup akhir semester: hapus semua proyek pada satu semester beserta site, folder, dan databasenya.
+     */
+    public function cleanupSemester(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'semester' => ['required', 'string', 'max:20'],
+            'confirm' => ['required', Rule::in(['HAPUS'])],
+        ], [
+            'confirm.required' => 'Ketik HAPUS untuk mengonfirmasi cleanup semester.',
+            'confirm.in' => 'Ketik HAPUS (huruf besar) untuk mengonfirmasi cleanup semester.',
+        ]);
+
+        $projects = Project::where('semester', $data['semester'])->get();
+        if ($projects->isEmpty()) {
+            return back()->with('error', 'Tidak ada proyek pada '.$data['semester'].'.');
+        }
+
+        $adminId = $request->user()->id;
+        $done = 0;
+        $skipped = [];
+
+        foreach ($projects as $project) {
+            if ($this->deleteProject($project, $adminId)) {
+                $done++;
+            } else {
+                $skipped[] = $project->subdomain.' ('.$project->status->label().')';
+            }
+        }
+
+        $redirect = back()->with($done ? 'success' : 'error',
+            "Cleanup {$data['semester']}: {$done} proyek dalam proses penghapusan".($skipped ? ', '.count($skipped).' dilewati karena sedang diproses.' : '.'));
+
+        return $skipped ? $redirect->with('import_problems', $skipped) : $redirect;
     }
 
     public function show(Project $project, ArchiveSecurityValidator $validator): View

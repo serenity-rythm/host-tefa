@@ -37,4 +37,43 @@ enum ProjectStatus: string
             self::Deleting => 'bg-slate-200 text-slate-700 border-slate-300',
         };
     }
+
+    /** Label pendek untuk daftar admin. */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::PendingApproval => 'Menunggu',
+            self::Rejected => 'Ditolak',
+            self::Queued => 'Antrean',
+            self::Provisioning => 'Diproses',
+            self::Running => 'Aktif',
+            self::Failed => 'Gagal',
+            self::Deleting => 'Dihapus',
+        };
+    }
+
+    /** Kelas chip (latar pucat + titik berwarna) untuk daftar admin. */
+    public function chipClasses(): string
+    {
+        return match ($this) {
+            self::PendingApproval => 'bg-amber-50 text-amber-800',
+            self::Rejected, self::Failed => 'bg-rose-50 text-rose-700',
+            self::Queued => 'bg-sky-50 text-sky-800',
+            self::Provisioning => 'bg-indigo-50 text-indigo-800',
+            self::Running => 'bg-emerald-50 text-emerald-700',
+            self::Deleting => 'bg-slate-100 text-slate-600',
+        };
+    }
+
+    public function dotClasses(): string
+    {
+        return match ($this) {
+            self::PendingApproval => 'bg-amber-500',
+            self::Rejected, self::Failed => 'bg-rose-500',
+            self::Queued => 'bg-sky-500',
+            self::Provisioning => 'bg-indigo-500',
+            self::Running => 'bg-emerald-500',
+            self::Deleting => 'bg-slate-400',
+        };
+    }
 }

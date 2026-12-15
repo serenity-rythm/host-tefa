@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 #[Fillable([
     'user_id',
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'project_title',
     'description',
     'subdomain',
+    'semester',
     'stack',
     'php_version',
     'needs_database',
@@ -45,6 +47,57 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Project extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::creating(function (Project $project) {
+            if (blank($project->semester)) {
+                $project->semester = static::semesterFor();
+            }
+        });
+    }
+
+    /**
+     * Label semester akademik untuk sebuah tanggal.
+     * Ganjil = Agustus-Januari (Januari ikut Ganjil tahun sebelumnya), Genap = Februari-Juli.
+     */
+    public static function semesterFor(?Carbon $date = null): string
+    {
+        $date ??= Carbon::now();
+
+        return match (true) {
+            $date->month >= 8 => 'Ganjil '.$date->year,
+            $date->month === 1 => 'Ganjil '.($date->year - 1),
+            default => 'Genap '.$date->year,
+        };
+    }
+
+    /**
+     * Semester yang punya proyek (ditambah semester berjalan), terbaru lebih dulu.
+     *
+     * @return array<string, int> label => jumlah proyek
+     */
+    public static function semesterOptions(): array
+    {
+        $options = static::query()
+            ->whereNotNull('semester')
+            ->selectRaw('semester, count(*) as total')
+            ->groupBy('semester')
+            ->pluck('total', 'semester')
+            ->all();
+
+        $options[static::semesterFor()] ??= 0;
+
+        // "Genap 2026" (Feb-Jul) lebih lama dari "Ganjil 2026" (Agu-Jan).
+        $rank = static function (string $label): int {
+            [$term, $year] = array_pad(explode(' ', $label, 2), 2, '0');
+
+            return ((int) $year) * 2 + ($term === 'Ganjil' ? 1 : 0);
+        };
+        uksort($options, fn (string $a, string $b) => $rank($b) <=> $rank($a));
+
+        return $options;
+    }
 
     protected function casts(): array
     {

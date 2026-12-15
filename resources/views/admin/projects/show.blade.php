@@ -3,23 +3,18 @@
 @section('title', 'Admin Review: '.$project->project_title.' - TEFA JOSS')
 
 @section('content')
-<div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-        <a href="{{ route('admin.projects.index') }}" class="inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Daftar Pengajuan</a>
-        <h1 class="font-heading text-2xl font-bold text-[#142559] mt-1 break-words">{{ $project->project_title }}</h1>
-        <p class="text-sm text-slate-600 break-words">
-            {{ $project->group_name }} &bull; Diajukan oleh {{ $project->user->name }} ({{ $project->user->email }})
-        </p>
-    </div>
-
-    <span class="px-3 py-1 rounded-full text-xs font-semibold border {{ $project->status->badgeClasses() }}">
-        {{ $project->status->label() }}
-    </span>
-</div>
+<a href="{{ route('admin.projects.index') }}" class="mb-3 inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Daftar Pengajuan</a>
+<x-page-header :title="$project->project_title" :subtitle="$project->group_name.' • Diajukan oleh '.$project->user->name.' ('.$project->user->email.')'">
+    <x-slot:actions>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->status->chipClasses() }}">
+            <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->label() }}
+        </span>
+    </x-slot:actions>
+</x-page-header>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6 min-w-0">
-        <div class="bg-white border border-slate-200 border-t-4 border-t-[#223e95] rounded-2xl shadow-sm p-4 sm:p-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
             <h2 class="font-heading text-base font-bold text-[#142559] mb-4">Detail Pengajuan</h2>
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
@@ -63,7 +58,7 @@
         @endif
 
         @if($pendingUpdate)
-            <section class="bg-white border border-amber-300 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-upd">
+            <section class="bg-white border border-amber-300 rounded-2xl p-4 sm:p-6" aria-labelledby="h-upd">
                 <h2 id="h-upd" class="font-heading text-base font-bold text-[#142559] mb-1">Pengajuan Upload Ulang Kode</h2>
                 <p class="text-xs text-slate-600 mb-4">Situs tetap berjalan dengan versi lama sampai Anda menyetujui. Setelah disetujui, sumber kode diganti dan re-deploy masuk ke Queue Worker.</p>
 
@@ -116,9 +111,9 @@
             </section>
         @endif
 
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
             <h2 class="font-heading text-base font-bold text-[#142559] mb-4">Log Provisioning &amp; Aktivitas</h2>
-            <div class="space-y-3">
+            <div class="space-y-3 max-h-[32rem]" data-scroll-fade="64">
                 @forelse($project->deploymentLogs as $log)
                     <div class="border border-slate-200 rounded-lg p-3 text-xs">
                         <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
@@ -139,7 +134,7 @@
         </div>
 
         @if($project->updateRequests->where('status', '!=', 'pending')->isNotEmpty())
-            <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6" aria-labelledby="h-updhist">
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6" aria-labelledby="h-updhist">
                 <h2 id="h-updhist" class="font-heading text-base font-bold text-[#142559] mb-4">Riwayat Pengajuan Upload Ulang</h2>
                 <ul class="space-y-2 text-xs">
                     @foreach($project->updateRequests->where('status', '!=', 'pending') as $req)
@@ -164,7 +159,7 @@
 
     <div class="space-y-6 min-w-0">
         @if(in_array($project->status, [\App\Enums\ProjectStatus::PendingApproval, \App\Enums\ProjectStatus::Rejected], true))
-            <div class="bg-white border border-slate-200 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6 space-y-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <h2 class="font-heading text-base font-bold text-[#142559]">Keputusan Verifikasi</h2>
 
                 <form method="POST" action="{{ route('admin.projects.approve', $project) }}">
@@ -190,7 +185,7 @@
         @endif
 
         @if($project->status === \App\Enums\ProjectStatus::Failed)
-            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
                 <h2 class="font-heading text-base font-bold text-[#142559] mb-3">Ulangi Provisioning</h2>
                 <form method="POST" action="{{ route('admin.projects.retry', $project) }}">
                     @csrf
@@ -201,7 +196,7 @@
             </div>
         @endif
 
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
             <h2 class="font-heading text-base font-bold text-[#142559] mb-2">Resource VM 2 (aaPanel)</h2>
             <dl class="space-y-2 text-xs">
                 <div>
@@ -223,16 +218,15 @@
             </dl>
         </div>
 
-        <div class="bg-white border border-rose-200 rounded-2xl shadow-sm p-4 sm:p-6">
+        <div class="bg-white border border-rose-200 rounded-2xl p-4 sm:p-6">
             <h2 class="font-heading text-base font-bold text-rose-700 mb-1">Pemeliharaan Akhir Semester</h2>
             <p class="text-xs text-slate-600 mb-4">
                 Menghapus proyek akan menghentikan service, menghapus website, folder proyek, dan database di aaPanel VM 2 secara otomatis.
             </p>
-            <form method="POST" action="{{ route('admin.projects.destroy', $project) }}"
-                onsubmit="return confirm('Yakin hapus proyek ini? Website, folder, dan database di VM 2 akan dihapus permanen.');">
+            <form method="POST" action="{{ route('admin.projects.destroy', $project) }}">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="w-full min-h-[44px] rounded-lg border border-rose-300 bg-rose-50 py-2 text-sm font-heading font-bold text-rose-700 hover:bg-rose-100 transition">
+                <button type="submit" data-hold-confirm data-hold-duration="1800" title="Tahan untuk menghapus permanen" class="w-full min-h-[44px] rounded-lg border border-rose-300 bg-rose-50 py-2 text-sm font-heading font-bold text-rose-700 hover:bg-rose-100 transition">
                     Hapus Proyek &amp; Bersihkan VM 2
                 </button>
             </form>
