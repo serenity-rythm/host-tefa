@@ -56,8 +56,10 @@
 
 @include('admin._flash-details')
 
+@include('admin._flash-details')
+
 {{-- Ringkasan --}}
-<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
     <div class="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div class="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-500">
             <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons['clock'] }}"/></svg>
@@ -90,26 +92,6 @@
             <div class="text-sm font-medium text-slate-700">Ditolak / Revisi</div>
             <div class="font-heading text-3xl font-bold leading-tight text-slate-900">{{ $counts[\App\Enums\ProjectStatus::Rejected->value] ?? 0 }}</div>
             <div class="text-xs text-slate-600">Upload ulang</div>
-        </div>
-    </div>
-
-    <div class="rounded-2xl border border-slate-200 bg-white p-5" @if($server['state'] === 'offline' && $server['error']) title="{{ $server['error'] }}" @endif>
-        <div class="flex items-start justify-between gap-2">
-            <svg class="h-7 w-7 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons['drive'] }}"/></svg>
-            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ $serverChip }}">
-                <span class="h-1.5 w-1.5 rounded-full {{ $serverDot }}"></span>{{ $serverLabel }}
-            </span>
-        </div>
-        <div class="mt-2 flex items-baseline justify-between gap-2">
-            <div class="font-heading text-base font-semibold text-slate-900">aaPanel VM 2</div>
-            <div class="text-xs text-slate-600">Disk {{ $server['disk'] !== null ? $server['disk'].'%' : '-' }}</div>
-        </div>
-        <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Pemakaian RAM" aria-valuemin="0" aria-valuemax="100" @if($ram !== null) aria-valuenow="{{ $ram }}" @endif>
-            <div class="h-full rounded-full {{ $barColor }}" style="width: {{ $ram ?? 0 }}%"></div>
-        </div>
-        <div class="mt-2 text-xs text-slate-600">
-            RAM {{ $ram !== null ? $ram.'%' : '-' }} &bull; {{ $activeDatabases }} DB Aktif
-            @if($server['state'] === 'mock') &bull; HOSTING_DRIVER=mock @endif
         </div>
     </div>
 </div>

@@ -97,13 +97,13 @@
                             class="{{ $navBase }} {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? $navOn : $navOff }}">
                             Proyek Saya
                         </a>
-                        @unless(auth()->user()->hasReachedProjectLimit())
+                        @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
                             <a href="{{ route('projects.create') }}" @if(request()->routeIs('projects.create')) aria-current="page" @endif
                                 class="{{ $navBase }} inline-flex items-center gap-1.5 {{ request()->routeIs('projects.create') ? $navOn : $navOff }}">
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 4a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2h-4v4a1 1 0 1 1-2 0v-4H5a1 1 0 1 1 0-2h4V5a1 1 0 0 1 1-1Z"/></svg>
                                 Ajukan Hosting
                             </a>
-                        @endunless
+                        @endif
                     </div>
                 @endauth
             </div>
@@ -115,7 +115,7 @@
                         class="hidden md:flex items-center gap-2 text-slate-200 min-w-0 px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'hover:bg-white/10' }}">
                         <span class="font-medium text-white truncate max-w-[10rem]">{{ auth()->user()->name }}</span>
                         <span class="px-2 py-0.5 text-[11px] rounded-md font-heading font-bold uppercase tracking-wide {{ auth()->user()->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-white/15 text-sky-100' }}">
-                            {{ auth()->user()->role }}
+                            {{ auth()->user()->roleLabel() }}
                         </span>
                     </a>
                     <form method="POST" action="{{ route('logout') }}" class="hidden md:block">
@@ -155,12 +155,12 @@
                         class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                         Proyek Saya
                     </a>
-                    @unless(auth()->user()->hasReachedProjectLimit())
+                    @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
                         <a href="{{ route('projects.create') }}"
                             class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.create') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                             + Ajukan Hosting
                         </a>
-                    @endunless
+                    @endif
                     <a href="{{ route('profile.edit') }}"
                         class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                         Profil Saya
@@ -169,7 +169,7 @@
                     <div class="pt-3 mt-2 border-t border-white/15 flex items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="text-white truncate">{{ auth()->user()->name }}</div>
-                            <div class="text-xs text-sky-200 uppercase tracking-wide">{{ auth()->user()->role }}</div>
+                            <div class="text-xs text-sky-200 uppercase tracking-wide">{{ auth()->user()->roleLabel() }}</div>
                         </div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -227,8 +227,6 @@
             @endauth
         </div>
     </footer>
-
-    @include('partials.lab-ui')
 
     <script>
         (function () {

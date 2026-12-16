@@ -24,6 +24,7 @@
             <div><label for="u-role" class="block text-sm font-medium mb-1">Peran</label>
                 <select id="u-role" name="role" class="{{ $input }} bg-white">
                     <option value="student" @selected(old('role', 'student') === 'student')>Mahasiswa</option>
+                    <option value="user" @selected(old('role') === 'user')>User</option>
                     <option value="admin" @selected(old('role') === 'admin')>Admin</option>
                 </select></div>
             <div><label for="u-pass" class="block text-sm font-medium mb-1">Password awal (kosong = acak)</label>

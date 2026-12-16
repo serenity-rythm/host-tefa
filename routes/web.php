@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ProjectReviewController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Student\ProjectController;
@@ -22,6 +23,12 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+    Route::get('/register', [RegisterController::class, 'show'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1');
+    Route::get('/register/verify', [RegisterController::class, 'showVerify'])->name('register.verify');
+    Route::post('/register/verify', [RegisterController::class, 'verify'])->middleware('throttle:15,1')->name('register.verify.submit');
+    Route::post('/register/resend', [RegisterController::class, 'resend'])->middleware('throttle:4,1')->name('register.resend');
 
     // Registrasi publik dinonaktifkan: akun dibuat admin lewat Panel Admin > Pengguna.
     Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
@@ -72,6 +79,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::post('/users/import', [UserController::class, 'import'])->name('users.import');
+        Route::put('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
         Route::put('/users/{user}/password', [UserController::class, 'updatePassword'])->name('users.password');
         Route::post('/users/bulk', [UserController::class, 'bulk'])->name('users.bulk');
     });

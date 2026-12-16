@@ -22,6 +22,7 @@
         <select id="role" name="role" class="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
             <option value="">Semua</option>
             <option value="student" @selected($role === 'student')>Mahasiswa</option>
+            <option value="user" @selected($role === 'user')>User</option>
             <option value="admin" @selected($role === 'admin')>Admin</option>
         </select>
     </div>
@@ -35,7 +36,7 @@
     @csrf
     <span class="text-xs font-medium text-slate-700">Aksi untuk yang dipilih:</span>
     <button type="submit" name="action" value="send_reset" class="min-h-[44px] rounded-lg border border-[#223e95] px-3 py-2 text-xs font-heading font-bold text-[#223e95] hover:bg-[#223e95] hover:text-white">Kirim tautan reset password</button>
-    <button type="submit" name="action" value="delete" data-hold-confirm title="Tahan untuk menghapus akun terpilih" class="min-h-[44px] rounded-lg border border-rose-600 px-3 py-2 text-xs font-heading font-bold text-rose-700 hover:bg-rose-600 hover:text-white">Hapus</button>
+    <button type="submit" name="action" value="delete" onclick="return confirm('Hapus akun yang dipilih? Tindakan ini tidak dapat dibatalkan.')" class="min-h-[44px] rounded-lg border border-rose-600 px-3 py-2 text-xs font-heading font-bold text-rose-700 hover:bg-rose-600 hover:text-white">Hapus</button>
 </form>
 
 <div class="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
@@ -58,7 +59,22 @@
                     <td class="px-4 py-3 font-medium text-slate-900">{{ $user->name }}</td>
                     <td class="px-4 py-3 text-xs break-all">{{ $user->email }}</td>
                     <td class="px-4 py-3 text-xs text-slate-600">{{ $user->nim_or_nidn ?: '-' }}<br>{{ $user->group_default ?: '-' }}</td>
-                    <td class="px-4 py-3"><span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ $user->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-slate-100 text-slate-700' }}">{{ $user->role }}</span></td>
+                    <td class="px-4 py-3">
+                        @if($user->is(auth()->user()))
+                            <span class="inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-[#fe9a05] text-slate-950" title="Peran akun sendiri tidak dapat diubah">{{ $user->roleLabel() }}</span>
+                        @else
+                            <form method="POST" action="{{ route('admin.users.role', $user) }}" class="flex items-center gap-2"
+                                onsubmit="return confirm('Ubah peran {{ $user->email }}? Sesi aktifnya akan diakhiri.')">
+                                @csrf @method('PUT')
+                                <select name="role" aria-label="Peran untuk {{ $user->name }}" class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
+                                    @foreach(\App\Models\User::ROLES as $value => $label)
+                                        <option value="{{ $value }}" @selected($user->role === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="min-h-[44px] rounded-lg border border-[#223e95] px-3 py-1 text-xs font-heading font-bold text-[#223e95] hover:bg-[#223e95] hover:text-white">Simpan</button>
+                            </form>
+                        @endif
+                    </td>
                     <td class="px-4 py-3 text-xs">{{ $user->projects_count }}</td>
                     <td class="px-4 py-3">
                         <form method="POST" action="{{ route('admin.users.password', $user) }}" class="flex items-center gap-2"

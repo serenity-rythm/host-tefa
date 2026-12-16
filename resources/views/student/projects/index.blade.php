@@ -5,22 +5,27 @@
 @section('content')
 <x-page-header title="Proyek Hosting PBL Saya" subtitle="Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.">
     <x-slot:actions>
-        @unless(auth()->user()->hasReachedProjectLimit())
+        @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
             <a href="{{ route('projects.create') }}"
                 class="inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#142559] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#223e95] transition">
                 + Ajukan Hosting Baru
             </a>
-        @endunless
+        @endif
     </x-slot:actions>
 </x-page-header>
 
 @if($projects->isEmpty())
     <div class="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center shadow-sm">
         <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-14 w-14 mx-auto mb-3 opacity-80">
-        <p class="text-slate-700 mb-4 font-medium">Belum ada pengajuan hosting proyek PBL.</p>
-        <a href="{{ route('projects.create') }}" class="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95] px-5 py-2.5 text-sm font-heading font-semibold text-white hover:bg-[#142559]">
-            Buat Pengajuan Pertama
-        </a>
+        @if(auth()->user()->canSubmitHosting())
+            <p class="text-slate-700 mb-4 font-medium">Belum ada pengajuan hosting proyek PBL.</p>
+            <a href="{{ route('projects.create') }}" class="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95] px-5 py-2.5 text-sm font-heading font-semibold text-white hover:bg-[#142559]">
+                Buat Pengajuan Pertama
+            </a>
+        @else
+            <p class="text-slate-700 mb-1 font-medium">Akun Anda berperan sebagai User.</p>
+            <p class="text-sm text-slate-600">Pengajuan hosting PBL hanya untuk mahasiswa. Hubungi admin bila Anda perlu akses mahasiswa.</p>
+        @endif
     </div>
 @else
     {{-- HP & tablet kecil: kartu --}}

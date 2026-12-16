@@ -5,6 +5,34 @@ Newest entry first.
 
 ---
 
+## 2026-12-16 — Registrasi OTP dan tiga peran (Admin, Mahasiswa, User)
+
+### Added
+
+- **Registrasi publik** di `/register` dengan verifikasi OTP email: 6 digit, berlaku 10 menit, kirim ulang tiap 60 detik, kode dibatalkan setelah 5 kali salah. Kode disimpan sebagai hash HMAC. Konfigurasi lewat `HOSTING_OTP_*` di `.env`.
+- **Peran otomatis**: email `@mhs.politala.ac.id` (subdomain ikut) menjadi Mahasiswa, email lain menjadi User. Domain diatur di `HOSTING_MAHASISWA_EMAIL_DOMAINS`.
+- **Ubah peran di panel Pengguna**: kolom Peran berisi pilihan Admin / Mahasiswa / User dengan tombol Simpan (`PUT admin/users/{user}/role`). Admin tidak dapat mengubah peran akunnya sendiri. Sesi aktif pengguna yang diubah ikut dicabut bila sesi disimpan di database.
+- Migration `2026_12_16_000001_add_otp_columns_to_users_table.php` menambah kolom OTP dan mengisi `email_verified_at` untuk semua akun lama.
+- `App\Services\Auth\EmailOtp`, `RegistrationOtpNotification`, `RegisterController`, view `auth/register` dan `auth/verify-otp`.
+- Tests: `tests/Feature/OtpRegistrationTest.php`.
+
+### Changed
+
+- Nilai database untuk Mahasiswa tetap `student`; tampilannya "Mahasiswa". Nilai baru: `user`.
+- Login menolak akun yang belum verifikasi OTP dan mengirim ke halaman verifikasi dengan kode baru.
+- Akun buatan admin (form dan impor) langsung terverifikasi.
+- Pengajuan hosting hanya untuk Admin dan Mahasiswa. Role User melihat pemberitahuan dan tidak melihat tombol Ajukan Hosting.
+- Aturan email kampus saat ganti email di profil hanya berlaku untuk Mahasiswa.
+- Filter peran di daftar Pengguna dan form tambah pengguna mendukung peran User.
+- Tes lama yang mengharapkan `/register` bernilai 404 diperbarui.
+
+### Catatan
+
+- `MAIL_MAILER` bawaan adalah `log`: kode OTP hanya tertulis di `storage/logs/laravel.log` sampai SMTP diatur.
+- Mengganti email di profil menghapus status verifikasi, jadi login berikutnya meminta OTP ke email baru (perilaku lama, kini berdampak).
+
+---
+
 ## 2026-12-15 — Panel Admin redesign (reference screenshot) and matching UI across the site
 
 ### Added

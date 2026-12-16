@@ -25,7 +25,7 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $q = Search::clean($request->query('q'));
-        $role = in_array($request->query('role'), ['student', 'admin'], true) ? $request->query('role') : null;
+        $role = in_array($request->query('role'), array_keys(User::ROLES), true) ? $request->query('role') : null;
 
         $query = User::query()->withCount('projects')->orderBy('name');
 
@@ -59,7 +59,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:160', 'unique:users,email'],
-            'role' => ['required', Rule::in(['student', 'admin'])],
+            'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'nim_or_nidn' => ['nullable', 'string', 'max:40'],
             'group_default' => ['nullable', 'string', 'max:120'],
             'password' => ['nullable', 'string', 'min:8', 'max:100'],
@@ -170,6 +170,31 @@ class UserController extends Controller
             ->with('created_accounts', [['name' => $user->name, 'email' => $user->email, 'role' => $user->role, 'password' => $password]]);
     }
 
+    /**
+     * Admin mengubah peran pengguna: Admin, Mahasiswa, atau User.
+     */
+    public function updateRole(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['role' => ['required', Rule::in(array_keys(User::ROLES))]]);
+
+        if ($user->is($request->user())) {
+            return back()->with('error', 'Anda tidak dapat mengubah peran akun Anda sendiri.');
+        }
+
+        if ($user->role === $data['role']) {
+            return back()->with('success', 'Peran '.$user->email.' tidak berubah.');
+        }
+
+        $user->forceFill(['role' => $data['role']])->save();
+
+        // Cabut sesi aktif pengguna agar izin lama tidak terbawa.
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+        }
+
+        return back()->with('success', 'Peran '.$user->email.' diubah menjadi '.$user->roleLabel().'.');
+    }
+
     public function bulk(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -228,6 +253,7 @@ class UserController extends Controller
     {
         $password = $password ?: Str::password(12, symbols: false);
 
+        // Akun buatan admin dianggap terverifikasi (tanpa OTP).
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
@@ -236,6 +262,7 @@ class UserController extends Controller
             'group_default' => $data['group_default'] ?? null,
             'password' => $password,
         ]);
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         try {
             $user->notify(new AccountCreatedNotification);

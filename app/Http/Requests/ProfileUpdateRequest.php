@@ -33,7 +33,7 @@ class ProfileUpdateRequest extends FormRequest
                 // Mahasiswa yang mengganti email wajib memakai email kampus.
                 function (string $attribute, mixed $value, \Closure $fail) {
                     $user = $this->user();
-                    if (! $user->isAdmin() && strtolower((string) $value) !== strtolower($user->email) && ! \App\Rules\CampusEmail::passes((string) $value)) {
+                    if ($user->isStudent() && strtolower((string) $value) !== strtolower($user->email) && ! \App\Rules\CampusEmail::passes((string) $value)) {
                         $fail('Gunakan email kampus (@'.implode(', @', \App\Rules\CampusEmail::domains()).').');
                     }
                 },

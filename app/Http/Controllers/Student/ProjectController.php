@@ -21,6 +21,8 @@ use Illuminate\View\View;
 
 class ProjectController extends Controller
 {
+    public const STUDENT_ONLY_MESSAGE = 'Pengajuan hosting PBL hanya untuk mahasiswa. Hubungi admin bila Anda perlu akses mahasiswa.';
+
     public function index(Request $request): View
     {
         $projects = $request->user()
@@ -34,6 +36,10 @@ class ProjectController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
+        if (! $request->user()->canSubmitHosting()) {
+            return redirect()->route('projects.index')->with('error', self::STUDENT_ONLY_MESSAGE);
+        }
+
         if ($request->user()->hasReachedProjectLimit()) {
             return redirect()->route('projects.index')->with('error', StoreProjectRequest::LIMIT_MESSAGE);
         }

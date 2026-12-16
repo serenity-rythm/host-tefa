@@ -27,6 +27,19 @@ return [
     | mis. student.politala.ac.id). Kosongkan (HOSTING_CAMPUS_EMAIL_DOMAINS=) untuk menerima email apa saja.
     | max_requests_per_account: jumlah pengajuan hosting aktif yang boleh dimiliki satu akun mahasiswa.
     */
+    /*
+    | Registrasi publik memakai OTP email. Email berdomain mahasiswa_email_domains (subdomain ikut diterima)
+    | mendapat peran Mahasiswa, selain itu peran User. otp_ttl_minutes = masa berlaku kode,
+    | otp_resend_seconds = jeda kirim ulang, otp_max_attempts = salah input sebelum kode dibatalkan.
+    */
+    'mahasiswa_email_domains' => array_values(array_filter(array_map(
+        static fn (string $d) => strtolower(ltrim(trim($d), '@')),
+        explode(',', (string) env('HOSTING_MAHASISWA_EMAIL_DOMAINS', 'mhs.politala.ac.id'))
+    ))),
+    'otp_ttl_minutes' => (int) env('HOSTING_OTP_TTL_MINUTES', 10),
+    'otp_resend_seconds' => (int) env('HOSTING_OTP_RESEND_SECONDS', 60),
+    'otp_max_attempts' => (int) env('HOSTING_OTP_MAX_ATTEMPTS', 5),
+
     'campus_email_domains' => array_values(array_filter(array_map(
         static fn (string $d) => strtolower(ltrim(trim($d), '@')),
         explode(',', (string) env('HOSTING_CAMPUS_EMAIL_DOMAINS', 'politala.ac.id'))

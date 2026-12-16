@@ -35,10 +35,8 @@ class AccountManagementTest extends TestCase
         ];
     }
 
-    public function test_public_registration_is_gone_and_only_admin_can_create_users(): void
+    public function test_only_admin_can_create_users_from_the_panel(): void
     {
-        $this->get('/register')->assertNotFound();
-
         $student = User::factory()->create(['role' => 'student']);
         $this->actingAs($student)->get(route('admin.users.index'))->assertForbidden();
         $this->actingAs($student)->post(route('admin.users.store'), [])->assertForbidden();

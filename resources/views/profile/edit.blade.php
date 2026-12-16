@@ -20,7 +20,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <h1 class="font-heading text-2xl font-bold text-slate-900 break-words">{{ $user->name }}</h1>
                 <span class="px-2.5 py-0.5 text-[11px] rounded-md font-heading font-bold uppercase tracking-wide {{ $user->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-slate-100 text-slate-700' }}">
-                    {{ $user->isAdmin() ? 'Admin' : 'Mahasiswa' }}
+                    {{ $user->roleLabel() }}
                 </span>
             </div>
             <p class="text-sm text-slate-600 break-all mt-0.5">

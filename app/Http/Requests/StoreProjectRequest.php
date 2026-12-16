@@ -13,7 +13,7 @@ class StoreProjectRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user()?->canSubmitHosting() === true;
     }
 
     protected function prepareForValidation(): void

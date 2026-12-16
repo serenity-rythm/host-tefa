@@ -1,4 +1,16 @@
 ```diff
+LOG UPDATE 16/12/2026 - Registrasi OTP & 3 Peran
+
++ NEW: Halaman /register dengan verifikasi OTP email (6 digit, 10 menit, kirim ulang 60 dtk, maks 5 salah)
++ NEW: Peran otomatis: @mhs.politala.ac.id = Mahasiswa, email lain = User
++ NEW: Peran ketiga "User" (nilai database: user). Mahasiswa tetap disimpan sebagai student
++ NEW: Panel Pengguna: ubah peran Admin/Mahasiswa/User per akun (tidak bisa ubah akun sendiri)
++ NEW: Migration kolom OTP, akun lama otomatis dianggap terverifikasi
+* CHANGED: Login menolak akun belum verifikasi dan mengarahkan ke halaman OTP
+* CHANGED: Role User tidak bisa mengajukan hosting PBL (hanya Admin dan Mahasiswa)
+* CHANGED: Akun buatan admin langsung terverifikasi
+! NOTE: MAIL_MAILER=log, kode OTP muncul di storage/logs/laravel.log sampai SMTP diatur
+
 LOG UPDATE 15/12/2026 - Panel Admin Redesign & Matching UI
 
 + NEW: Panel Admin layout: 4 summary cards, status tabs with counts, search, Semester and Stack filters, numbered pagination
