@@ -24,6 +24,15 @@ class AaPanelClient
         $this->timeout = (int) config('hosting.aapanel.timeout', 30);
     }
 
+    /** Salinan klien dengan batas waktu lebih pendek (untuk pengecekan status yang tidak boleh membuat halaman lambat). */
+    public function withTimeout(int $seconds): static
+    {
+        $copy = clone $this;
+        $copy->timeout = max(1, $seconds);
+
+        return $copy;
+    }
+
     private function authPayload(): array
     {
         $time = time();

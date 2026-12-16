@@ -3,31 +3,29 @@
 @section('title', 'Proyek Saya - TEFA JOSS PBL Hosting')
 
 @section('content')
-<div class="mb-6 rounded-2xl bg-gradient-to-r from-[#142559] to-[#223e95] p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-l-4 border-[#fe9a05]">
-    <div class="flex items-center gap-4 min-w-0">
-        <div class="bg-white rounded-xl p-2 shrink-0 shadow">
-            <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-10 w-10 object-contain">
-        </div>
-        <div class="min-w-0">
-            <h1 class="font-heading text-xl sm:text-2xl font-bold">Proyek Hosting PBL Saya</h1>
-            <p class="text-xs sm:text-sm text-sky-100">Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.</p>
-        </div>
-    </div>
-    @unless(auth()->user()->hasReachedProjectLimit())
-    <a href="{{ route('projects.create') }}"
-        class="inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#fe9a05] px-5 py-2.5 text-sm font-heading font-bold text-slate-950 hover:bg-amber-400 transition shadow shrink-0">
-        + Ajukan Hosting Baru
-    </a>
-    @endunless
-</div>
+<x-page-header title="Proyek Hosting PBL Saya" subtitle="Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.">
+    <x-slot:actions>
+        @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
+            <a href="{{ route('projects.create') }}"
+                class="inline-flex items-center justify-center min-h-[44px] rounded-xl bg-[#142559] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#223e95] transition">
+                + Ajukan Hosting Baru
+            </a>
+        @endif
+    </x-slot:actions>
+</x-page-header>
 
 @if($projects->isEmpty())
     <div class="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center shadow-sm">
         <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-14 w-14 mx-auto mb-3 opacity-80">
-        <p class="text-slate-700 mb-4 font-medium">Belum ada pengajuan hosting proyek PBL.</p>
-        <a href="{{ route('projects.create') }}" class="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95] px-5 py-2.5 text-sm font-heading font-semibold text-white hover:bg-[#142559]">
-            Buat Pengajuan Pertama
-        </a>
+        @if(auth()->user()->canSubmitHosting())
+            <p class="text-slate-700 mb-4 font-medium">Belum ada pengajuan hosting proyek PBL.</p>
+            <a href="{{ route('projects.create') }}" class="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95] px-5 py-2.5 text-sm font-heading font-semibold text-white hover:bg-[#142559]">
+                Buat Pengajuan Pertama
+            </a>
+        @else
+            <p class="text-slate-700 mb-1 font-medium">Akun Anda berperan sebagai User.</p>
+            <p class="text-sm text-slate-600">Pengajuan hosting PBL hanya untuk mahasiswa. Hubungi admin bila Anda perlu akses mahasiswa.</p>
+        @endif
     </div>
 @else
     {{-- HP & tablet kecil: kartu --}}

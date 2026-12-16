@@ -1,6 +1,8 @@
 @php
     $currentStack = old('stack', isset($project) ? $project->stack->value : 'laravel');
     $currentSource = old('source_type', isset($project) ? $project->source_type : 'zip');
+    $allowedPhpVersions = $allowedPhpVersions ?? (array) config('stacks.student_defaults.allowed_php_versions', []);
+    $allowDatabase = $allowDatabase ?? (bool) config('stacks.student_defaults.allow_database', true);
 @endphp
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -54,10 +56,12 @@
         <label for="stack-select" class="block text-sm font-medium text-slate-700 mb-1">Pilihan Stack *</label>
         <select name="stack" id="stack-select" required
             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
-            @foreach($stacks as $stackOption)
-                <option value="{{ $stackOption->value }}" @selected($currentStack === $stackOption->value)>
-                    {{ $stackOption->label() }}
+            @foreach($stacks as $slug)
+                @if(isset(config('stacks.stacks')[$slug]))
+                <option value="{{ $slug }}" @selected($currentStack === $slug)>
+                    {{ config('stacks.stacks')[$slug]['label'] }}
                 </option>
+                @endif
             @endforeach
         </select>
     </div>
@@ -67,8 +71,11 @@
     <div id="php-version-wrap">
         <label for="f-php" class="block text-sm font-medium text-slate-700 mb-1">Versi PHP</label>
         <select name="php_version" id="f-php" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
-            @foreach(['81' => 'PHP 8.1', '82' => 'PHP 8.2', '83' => 'PHP 8.3', '84' => 'PHP 8.4'] as $ver => $label)
+            @foreach($allowedPhpVersions as $ver)
+                @if(isset(config('stacks.php_versions')[$ver]))
+                @php($label = config('stacks.php_versions')[$ver])
                 <option value="{{ $ver }}" @selected(old('php_version', $project->php_version ?? '83') === $ver)>{{ $label }}</option>
+                @endif
             @endforeach
         </select>
     </div>
@@ -82,10 +89,11 @@
     </div>
 </div>
 
-<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+<div id="database-option-wrap" class="rounded-lg border border-slate-200 bg-slate-50 p-3">
     <label class="flex items-start gap-2 text-sm font-medium text-slate-700 cursor-pointer min-h-[44px] py-1">
         <input type="hidden" name="needs_database" value="0">
         <input type="checkbox" name="needs_database" value="1"
+            {{ $allowDatabase ? '' : 'disabled' }}
             @checked((bool) old('needs_database', $project->needs_database ?? false))
             class="rounded border-slate-300 mt-0.5">
         Butuh Database MySQL? (Database dan user khusus dibuatkan otomatis oleh admin setelah disetujui)
@@ -141,8 +149,10 @@
 
         function syncStack() {
             const val = stackSelect.value;
-            phpWrap.style.display = (val === 'php' || val === 'laravel') ? 'block' : 'none';
-            cmdWrap.style.display = (val === 'nodejs' || val === 'python') ? 'block' : 'none';
+            const phpStacks = @json(array_keys(array_filter(config('stacks.stacks', []), fn ($stack) => $stack['requires_php_version'])));
+            const portStacks = @json(array_keys(array_filter(config('stacks.stacks', []), fn ($stack) => $stack['requires_port'] ?? false)));
+            phpWrap.style.display = phpStacks.includes(val) ? 'block' : 'none';
+            cmdWrap.style.display = portStacks.includes(val) ? 'block' : 'none';
         }
 
         function syncSource() {

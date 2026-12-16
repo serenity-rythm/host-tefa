@@ -9,11 +9,11 @@ class StoreProjectRequest extends FormRequest
 {
     use HasProjectValidationRules;
 
-    public const LIMIT_MESSAGE = 'Satu akun hanya dapat memiliki satu pengajuan hosting. Hubungi admin bila perlu mengganti atau menghapus pengajuan Anda.';
+    public const LIMIT_MESSAGE = 'Kuota pengajuan hosting Anda sudah tercapai.';
 
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user()?->canSubmitHosting() === true;
     }
 
     protected function prepareForValidation(): void
@@ -26,7 +26,17 @@ class StoreProjectRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->baseProjectRules(null, true);
+        $rules = $this->baseProjectRules(null, true);
+
+        if ($this->user()?->isMahasiswa()) {
+            $rules['plan_id'] = ['prohibited'];
+            $rules['price'] = ['prohibited'];
+        } elseif ($this->user()?->isUmum()) {
+            $rules['plan_id'] = ['required', 'integer', 'exists:plans,id'];
+            $rules['price'] = ['prohibited'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -37,9 +47,33 @@ class StoreProjectRequest extends FormRequest
         return [
             function (\Illuminate\Validation\Validator $validator): void {
                 if ($this->user()?->hasReachedProjectLimit()) {
-                    $validator->errors()->add('project_limit', self::LIMIT_MESSAGE);
+                    $limit = $this->user()->isMahasiswa()
+                        ? (int) config('hosting.student_max_projects', 1)
+                        : (int) config('hosting.max_requests_per_account', 1);
+                    $message = $this->user()->isMahasiswa()
+                        ? "Kuota mahasiswa sudah tercapai: maksimal {$limit} proyek."
+                        : self::LIMIT_MESSAGE;
+                    $validator->errors()->add('project_limit', $message);
+                }
+                if ($this->user()?->isMahasiswa() && $this->hasFile('zip_file')) {
+                    $storageMb = (int) config('hosting.student_storage_mb', 500);
+                    $fileMb = (int) ceil($this->file('zip_file')->getSize() / 1024 / 1024);
+                    if ($fileMb > $storageMb) {
+                        $validator->errors()->add(
+                            'zip_file',
+                            "Ukuran file melebihi kuota storage mahasiswa ({$storageMb} MB)."
+                        );
+                    }
+                }
+                if ($this->user()?->isUmum()) {
+                    $planId = $this->integer('plan_id');
+                    $plan = $planId ? \App\Models\Plan::find($planId) : null;
+                    if (! $plan || ! $plan->is_active) {
+                        $validator->errors()->add('plan_id', 'Pilih paket yang Tampil dan tersedia.');
+                    }
                 }
             },
+            ...$this->stackValidationCallbacks(),
             ...$this->archiveValidationCallbacks(),
         ];
     }

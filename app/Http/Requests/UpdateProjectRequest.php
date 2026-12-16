@@ -43,7 +43,13 @@ class UpdateProjectRequest extends FormRequest
      */
     public function after(): array
     {
-        return $this->archiveValidationCallbacks();
+        /** @var Project $project */
+        $project = $this->route('project');
+
+        return [
+            ...$this->stackValidationCallbacks($project),
+            ...$this->archiveValidationCallbacks(),
+        ];
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Http\Requests\RequestProjectUpdateRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
+use App\Models\Plan;
 use App\Models\ProjectUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,10 +18,13 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProjectController extends Controller
 {
+    public const STUDENT_ONLY_MESSAGE = 'Pengajuan hosting PBL hanya untuk mahasiswa. Hubungi admin bila Anda perlu akses mahasiswa.';
+
     public function index(Request $request): View
     {
         $projects = $request->user()
@@ -34,14 +38,46 @@ class ProjectController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
+        if (! $request->user()->canSubmitHosting()) {
+            return redirect()->route('projects.index')->with('error', self::STUDENT_ONLY_MESSAGE);
+        }
+
         if ($request->user()->hasReachedProjectLimit()) {
             return redirect()->route('projects.index')->with('error', StoreProjectRequest::LIMIT_MESSAGE);
         }
 
+        $selectedPlan = null;
+        $allowedStacks = [];
+        $allowedPhpVersions = [];
+        $allowDatabase = false;
+        $maxDatabases = 0;
+        if ($request->user()->isUmum()) {
+            $planId = $request->integer('plan');
+            $selectedPlan = $planId
+                ? Plan::active()->whereKey($planId)->first()
+                : null;
+            if ($selectedPlan) {
+                $allowedStacks = $selectedPlan->allowed_stacks ?? [];
+                $allowedPhpVersions = $selectedPlan->allowed_php_versions ?? [];
+                $allowDatabase = (bool) $selectedPlan->allow_database;
+                $maxDatabases = (int) $selectedPlan->max_databases;
+            }
+        } else {
+            $allowedStacks = (array) config('stacks.student_defaults.allowed_stacks', []);
+            $allowedPhpVersions = (array) config('stacks.student_defaults.allowed_php_versions', []);
+            $allowDatabase = (bool) config('stacks.student_defaults.allow_database', true);
+            $maxDatabases = (int) config('stacks.student_defaults.max_databases', 1);
+        }
+
         return view('student.projects.create', [
-            'stacks' => ProjectStack::cases(),
+            'stacks' => $allowedStacks,
+            'allowedPhpVersions' => $allowedPhpVersions,
+            'allowDatabase' => $allowDatabase,
+            'maxDatabases' => $maxDatabases,
             'baseDomain' => config('hosting.base_domain'),
             'defaultGroup' => $request->user()->group_default,
+            'plans' => $request->user()->isUmum() ? Plan::active()->get() : collect(),
+            'selectedPlan' => $selectedPlan,
         ]);
     }
 
@@ -65,6 +101,14 @@ class ProjectController extends Controller
                 return null;
             }
 
+            $plan = $user->isUmum() && isset($data['plan_id'])
+                ? Plan::active()->whereKey($data['plan_id'])->first()
+                : null;
+
+            if ($user->isUmum() && ! $plan) {
+                throw ValidationException::withMessages(['plan_id' => 'Pilih paket yang Tampil dan tersedia.']);
+            }
+
             return Project::create([
             'user_id' => $request->user()->id,
             'group_name' => $data['group_name'],
@@ -80,7 +124,16 @@ class ProjectController extends Controller
             'git_url' => $data['source_type'] === 'git' ? ($data['git_url'] ?? null) : null,
             'git_branch' => ($data['git_branch'] ?? null) ?: 'main',
             'start_command' => $data['start_command'] ?? null,
-            'status' => ProjectStatus::PendingApproval,
+            'account_type' => $user->isMahasiswa() ? 'mahasiswa' : 'umum',
+            'plan_id' => $plan?->id,
+            'price' => $plan ? $plan->price_monthly : 0,
+            'billing_period' => $plan?->billing_period,
+            'payment_status' => $plan ? 'menunggu_pembayaran' : 'gratis',
+            'allowed_stacks' => $plan ? ($plan->allowed_stacks ?? []) : (array) config('stacks.student_defaults.allowed_stacks', []),
+            'allowed_php_versions' => $plan ? ($plan->allowed_php_versions ?? []) : (array) config('stacks.student_defaults.allowed_php_versions', []),
+            'allow_database' => $plan ? (bool) $plan->allow_database : (bool) config('stacks.student_defaults.allow_database', true),
+            'max_databases' => $plan ? (int) $plan->max_databases : (int) config('stacks.student_defaults.max_databases', 1),
+            'status' => $plan ? ProjectStatus::PendingPayment : ProjectStatus::PendingApproval,
             ]);
         });
 
@@ -92,11 +145,37 @@ class ProjectController extends Controller
             return redirect()->route('projects.index')->with('error', StoreProjectRequest::LIMIT_MESSAGE);
         }
 
-        $project->recordLog('submit', 'info', 'Pengajuan hosting disimpan. Menunggu persetujuan admin.', null, $request->user()->id);
+        if ($project->payment_status === 'menunggu_pembayaran') {
+            $project->recordLog('submit', 'info', 'Pengajuan tersimpan. Menunggu pembayaran mock.', null, $request->user()->id);
+            return redirect()
+                ->route('projects.show', $project)
+                ->with('success', 'Pengajuan tersimpan. Lakukan pembayaran mock untuk melanjutkan.');
+        }
+
+        $project->recordLog('submit', 'info', 'Pengajuan hosting gratis disimpan. Menunggu persetujuan admin.', null, $request->user()->id);
 
         return redirect()
             ->route('projects.show', $project)
             ->with('success', 'Pengajuan berhasil dikirim. Menunggu persetujuan admin.');
+    }
+
+    public function mockPayment(Request $request, Project $project): RedirectResponse
+    {
+        $this->authorizeOwnership($request, $project);
+        abort_unless($request->user()->isUmum(), 403);
+        abort_unless($project->status === ProjectStatus::PendingPayment, 422);
+        abort_unless($project->payment_status === 'menunggu_pembayaran', 422);
+
+        $project->update([
+            'payment_status' => 'lunas',
+            'paid_at' => now(),
+            'status' => ProjectStatus::PendingApproval,
+        ]);
+        $project->recordLog('mock_payment', 'success', 'Pembayaran mock berstatus Lunas. Pengajuan dikirim untuk persetujuan admin.', null, $request->user()->id);
+
+        return redirect()
+            ->route('projects.show', $project)
+            ->with('success', 'Pembayaran mock berhasil. Status: Lunas. Pengajuan dikirim ke admin.');
     }
 
     public function show(Request $request, Project $project): View
@@ -137,9 +216,21 @@ class ProjectController extends Controller
 
         abort_unless($project->isEditableByStudent(), 403, 'Proyek yang sudah disetujui tidak dapat diedit langsung dari halaman ini.');
 
+        $allowedStacks = $project->allowed_stacks ?: (array) config('stacks.student_defaults.allowed_stacks', []);
+        $allowedPhpVersions = $project->allowed_php_versions ?: (array) config('stacks.student_defaults.allowed_php_versions', []);
+        $allowDatabase = $project->allowed_stacks
+            ? (bool) $project->allow_database
+            : (bool) config('stacks.student_defaults.allow_database', true);
+        $maxDatabases = $project->allowed_stacks
+            ? (int) $project->max_databases
+            : (int) config('stacks.student_defaults.max_databases', 1);
+
         return view('student.projects.edit', [
             'project' => $project,
-            'stacks' => ProjectStack::cases(),
+            'stacks' => $allowedStacks,
+            'allowedPhpVersions' => $allowedPhpVersions,
+            'allowDatabase' => $allowDatabase,
+            'maxDatabases' => $maxDatabases,
             'baseDomain' => config('hosting.base_domain'),
         ]);
     }

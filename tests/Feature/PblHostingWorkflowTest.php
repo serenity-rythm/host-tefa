@@ -8,6 +8,7 @@ use App\Jobs\DeleteProjectJob;
 use App\Jobs\ProvisionProjectJob;
 use App\Jobs\RedeployProjectJob;
 use App\Models\Project;
+use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -19,6 +20,125 @@ use ZipArchive;
 class PblHostingWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_account_type_is_derived_from_student_email_domain(): void
+    {
+        config(['hosting.mahasiswa_email_domains' => ['politala.ac.id', 'student.politala.ac.id']]);
+
+        $this->assertSame('mahasiswa', User::accountTypeForEmail('member@student.politala.ac.id'));
+        $this->assertSame('umum', User::accountTypeForEmail('member@gmail.com'));
+    }
+
+    public function test_general_user_requires_active_plan_and_mock_payment(): void
+    {
+        Storage::fake('local');
+        $general = User::factory()->create([
+            'role' => 'user',
+            'account_type' => 'umum',
+        ]);
+        $plan = Plan::create([
+            'type' => 'shared',
+            'name' => 'Hosting Umum',
+            'disk_gb' => 10,
+            'price_monthly' => 125000,
+            'websites_count' => 1,
+            'databases_count' => 1,
+            'billing_period' => 'monthly',
+            'php_version' => '83',
+            'is_active' => true,
+            'allowed_stacks' => ['static', 'php', 'laravel'],
+            'allowed_php_versions' => ['81', '82', '83'],
+            'allow_database' => true,
+            'max_databases' => 1,
+        ]);
+
+        $payload = [
+            'group_name' => 'Kelompok Umum',
+            'project_title' => 'Website Umum',
+            'subdomain' => 'umum-test',
+            'stack' => ProjectStack::PhpNative->value,
+            'php_version' => '83',
+            'source_type' => 'git',
+            'git_url' => 'https://github.com/example/umum-test.git',
+            'git_branch' => 'main',
+            'price' => 1,
+        ];
+
+        $this->actingAs($general)
+            ->post(route('projects.store'), $payload)
+            ->assertSessionHasErrors('plan_id');
+
+        $response = $this->actingAs($general)
+            ->post(route('projects.store'), [
+                'group_name' => 'Kelompok Umum',
+                'project_title' => 'Website Umum',
+                'subdomain' => 'umum-test',
+                'stack' => ProjectStack::PhpNative->value,
+                'php_version' => '83',
+                'source_type' => 'git',
+                'git_url' => 'https://github.com/example/umum-test.git',
+                'git_branch' => 'main',
+                'plan_id' => $plan->id,
+            ]);
+
+        $project = Project::where('subdomain', 'umum-test')->firstOrFail();
+        $response->assertRedirect(route('projects.show', $project));
+        $this->assertSame(ProjectStatus::PendingPayment, $project->status);
+        $this->assertSame('menunggu_pembayaran', $project->payment_status);
+        $this->assertSame(125000, $project->price);
+
+        $this->actingAs($general)
+            ->post(route('projects.mock-payment', $project))
+            ->assertRedirect(route('projects.show', $project))
+            ->assertSessionHas('success');
+
+        $project->refresh();
+        $this->assertSame(ProjectStatus::PendingApproval, $project->status);
+        $this->assertSame('lunas', $project->payment_status);
+    }
+
+    public function test_hidden_plan_is_not_selectable_and_student_cannot_send_plan(): void
+    {
+        Storage::fake('local');
+        $hidden = Plan::create([
+            'type' => 'shared',
+            'name' => 'Tersembunyi',
+            'disk_gb' => 5,
+            'price_monthly' => 50000,
+            'billing_period' => 'monthly',
+            'php_version' => '83',
+            'is_active' => false,
+            'allowed_stacks' => ['static', 'php'],
+            'allowed_php_versions' => ['82', '83'],
+        ]);
+        $general = User::factory()->create(['role' => 'user', 'account_type' => 'umum']);
+
+        $this->actingAs($general)
+            ->get(route('projects.create'))
+            ->assertOk()
+            ->assertDontSee('Tersembunyi');
+
+        $payload = [
+            'group_name' => 'Kelompok',
+            'project_title' => 'Proyek Umum',
+            'subdomain' => 'umum-hidden',
+            'stack' => ProjectStack::PhpNative->value,
+            'source_type' => 'git',
+            'git_url' => 'https://github.com/example/hidden.git',
+            'plan_id' => $hidden->id,
+        ];
+        $this->actingAs($general)
+            ->post(route('projects.store'), $payload)
+            ->assertSessionHasErrors('plan_id');
+
+        $student = User::factory()->create(['role' => 'student', 'account_type' => 'mahasiswa']);
+        $this->actingAs($student)
+            ->post(route('projects.store'), [
+                ...$payload,
+                'subdomain' => 'student-no-plan',
+            ])
+            ->assertSessionHasErrors('plan_id');
+    }
 
     public function test_student_submission_saves_as_pending_approval_without_dispatching_job(): void
     {

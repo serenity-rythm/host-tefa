@@ -30,7 +30,7 @@
             <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-9 w-9 object-contain shrink-0">
             <div>
                 <h1 class="font-heading text-xl font-bold text-[#142559]">Masuk ke Akun Anda</h1>
-                <p class="text-xs text-slate-600">Gunakan akun Mahasiswa (email kampus) atau Admin Lab PBL</p>
+                <p class="text-xs text-slate-600">Masuk sebagai Mahasiswa, User, atau Admin Lab PBL</p>
             </div>
         </div>
 
@@ -62,7 +62,7 @@
             <a href="{{ route('password.request') }}" class="text-[#b9440a] font-semibold hover:underline">Lupa password?</a>
         </p>
         <p class="mt-3 text-center text-xs text-slate-500">
-            Akun dibuat oleh Admin Lab PBL. Belum punya akun? Hubungi admin.
+            Belum punya akun? <a href="{{ route('register') }}" class="text-[#b9440a] font-semibold hover:underline">Daftar di sini</a>
         </p>
     </div>
 </div>

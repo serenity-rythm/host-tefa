@@ -60,7 +60,7 @@
         }
     </style>
 </head>
-<body class="bg-[#f4f7fb] text-slate-800 flex flex-col font-sans antialiased">
+<body class="bg-[#f8fafc] text-slate-800 flex flex-col font-sans antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-[#142559] focus:shadow">
         Lewati ke konten utama
     </a>
@@ -76,31 +76,38 @@
                 </a>
 
                 @auth
-                    <div class="hidden md:flex items-center gap-2 text-sm font-medium ml-2">
-                        <a href="{{ route('projects.index') }}"
-                            class="px-3 py-2 rounded-lg transition {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
-                            Proyek Saya
-                        </a>
-                        @unless(auth()->user()->hasReachedProjectLimit())
-                            <a href="{{ route('projects.create') }}"
-                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
-                                + Ajukan Hosting
-                            </a>
-                        @endunless
+                    @php
+                        $navBase = 'relative px-3.5 py-2 rounded-lg transition whitespace-nowrap';
+                        $navOn = 'bg-white/15 text-white after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:rounded-full after:bg-[#fe9a05]';
+                        $navOff = 'text-slate-200 hover:bg-white/10 hover:text-white';
+                    @endphp
+                    <div class="hidden md:flex items-center gap-1 text-sm font-medium ml-2">
                         @if(auth()->user()->isAdmin())
-                            <a href="{{ route('admin.projects.index') }}"
-                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.projects.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'bg-sky-500/20 text-sky-100 border border-sky-400/30 hover:bg-sky-500/30' }}">
+                            <a href="{{ route('admin.projects.index') }}" @if(request()->routeIs('admin.projects.*')) aria-current="page" @endif
+                                class="{{ $navBase }} {{ request()->routeIs('admin.projects.*') ? $navOn : $navOff }}">
                                 Panel Admin
                             </a>
-                            <a href="{{ route('admin.users.index') }}"
-                                class="px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.users.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'bg-sky-500/20 text-sky-100 border border-sky-400/30 hover:bg-sky-500/30' }}">
+                            <a href="{{ route('admin.plans.index') }}" @if(request()->routeIs('admin.plans.*')) aria-current="page" @endif
+                                class="{{ $navBase }} {{ request()->routeIs('admin.plans.*') ? $navOn : $navOff }}">
+                                Paket
+                            </a>
+                            <a href="{{ route('admin.users.index') }}" @if(request()->routeIs('admin.users.*')) aria-current="page" @endif
+                                class="{{ $navBase }} {{ request()->routeIs('admin.users.*') ? $navOn : $navOff }}">
                                 Pengguna
                             </a>
+                            <span class="mx-2 h-5 w-px bg-white/25" aria-hidden="true"></span>
                         @endif
-                        <a href="{{ route('profile.edit') }}"
-                            class="px-3 py-2 rounded-lg transition {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white' }}">
-                            Profil
+                        <a href="{{ route('projects.index') }}" @if(request()->routeIs('projects.index', 'projects.show', 'projects.edit')) aria-current="page" @endif
+                            class="{{ $navBase }} {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? $navOn : $navOff }}">
+                            Proyek Saya
                         </a>
+                        @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
+                            <a href="{{ route('projects.create') }}" @if(request()->routeIs('projects.create')) aria-current="page" @endif
+                                class="{{ $navBase }} inline-flex items-center gap-1.5 {{ request()->routeIs('projects.create') ? $navOn : $navOff }}">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 4a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2h-4v4a1 1 0 1 1-2 0v-4H5a1 1 0 1 1 0-2h4V5a1 1 0 0 1 1-1Z"/></svg>
+                                Ajukan Hosting
+                            </a>
+                        @endif
                     </div>
                 @endauth
             </div>
@@ -111,13 +118,13 @@
                         title="Pengaturan Profil"
                         class="hidden md:flex items-center gap-2 text-slate-200 min-w-0 px-2.5 py-1.5 rounded-lg transition {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'hover:bg-white/10' }}">
                         <span class="font-medium text-white truncate max-w-[10rem]">{{ auth()->user()->name }}</span>
-                        <span class="px-2 py-0.5 text-[11px] rounded font-heading font-bold uppercase tracking-wide {{ auth()->user()->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-white/15 text-sky-100' }}">
-                            {{ auth()->user()->role }}
+                        <span class="px-2 py-0.5 text-[11px] rounded-md font-heading font-bold uppercase tracking-wide {{ auth()->user()->isAdmin() ? 'bg-[#fe9a05] text-slate-950' : 'bg-white/15 text-sky-100' }}">
+                            {{ auth()->user()->roleLabel() }}
                         </span>
                     </a>
                     <form method="POST" action="{{ route('logout') }}" class="hidden md:block">
                         @csrf
-                        <button type="submit" class="px-3 py-2 rounded-lg border border-white/25 text-white/90 hover:bg-white/10 transition text-xs font-medium">
+                        <button type="submit" class="px-3.5 py-2 rounded-lg border border-white/25 text-white/90 hover:bg-white/10 transition text-xs font-medium">
                             Keluar
                         </button>
                     </form>
@@ -137,35 +144,40 @@
         @auth
             <div id="mobile-menu" class="hidden md:hidden border-t border-white/15 bg-[#142559]">
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-1 text-sm font-medium">
-                    <a href="{{ route('projects.index') }}"
-                        class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white' : 'text-slate-100 hover:bg-white/10' }}">
-                        Proyek Saya
-                    </a>
-                    @unless(auth()->user()->hasReachedProjectLimit())
-                        <a href="{{ route('projects.create') }}"
-                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.create') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-slate-100 hover:bg-white/10' }}">
-                            + Ajukan Hosting
-                        </a>
-                    @endunless
                     @if(auth()->user()->isAdmin())
                         <a href="{{ route('admin.projects.index') }}"
-                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.projects.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-sky-100 hover:bg-white/10' }}">
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.projects.*') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                             Panel Admin
                         </a>
+                        <a href="{{ route('admin.plans.index') }}"
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.plans.*') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
+                            Paket
+                        </a>
                         <a href="{{ route('admin.users.index') }}"
-                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-[#fe9a05] text-slate-950 font-semibold' : 'text-sky-100 hover:bg-white/10' }}">
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('admin.users.*') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                             Pengguna
+                        </a>
+                        <div class="my-2 border-t border-white/15" aria-hidden="true"></div>
+                    @endif
+                    <a href="{{ route('projects.index') }}"
+                        class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.index', 'projects.show', 'projects.edit') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
+                        Proyek Saya
+                    </a>
+                    @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
+                        <a href="{{ route('projects.create') }}"
+                            class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('projects.create') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
+                            + Ajukan Hosting
                         </a>
                     @endif
                     <a href="{{ route('profile.edit') }}"
-                        class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white' : 'text-slate-100 hover:bg-white/10' }}">
+                        class="flex items-center min-h-[44px] px-3 rounded-lg {{ request()->routeIs('profile.*') ? 'bg-white/15 text-white border-l-2 border-[#fe9a05]' : 'text-slate-100 hover:bg-white/10' }}">
                         Profil Saya
                     </a>
 
                     <div class="pt-3 mt-2 border-t border-white/15 flex items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="text-white truncate">{{ auth()->user()->name }}</div>
-                            <div class="text-xs text-sky-200 uppercase tracking-wide">{{ auth()->user()->role }}</div>
+                            <div class="text-xs text-sky-200 uppercase tracking-wide">{{ auth()->user()->roleLabel() }}</div>
                         </div>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -203,6 +215,7 @@
             </div>
         @endif
 
+        {{ $slot ?? '' }}
         @yield('content')
     </main>
 

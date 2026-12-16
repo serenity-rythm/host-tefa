@@ -5,6 +5,63 @@ Newest entry first.
 
 ---
 
+## 2026-12-16 — Registrasi OTP dan tiga peran (Admin, Mahasiswa, User)
+
+### Added
+
+- **Registrasi publik** di `/register` dengan verifikasi OTP email: 6 digit, berlaku 10 menit, kirim ulang tiap 60 detik, kode dibatalkan setelah 5 kali salah. Kode disimpan sebagai hash HMAC. Konfigurasi lewat `HOSTING_OTP_*` di `.env`.
+- **Peran otomatis**: email `@mhs.politala.ac.id` (subdomain ikut) menjadi Mahasiswa, email lain menjadi User. Domain diatur di `HOSTING_MAHASISWA_EMAIL_DOMAINS`.
+- **Ubah peran di panel Pengguna**: kolom Peran berisi pilihan Admin / Mahasiswa / User dengan tombol Simpan (`PUT admin/users/{user}/role`). Admin tidak dapat mengubah peran akunnya sendiri. Sesi aktif pengguna yang diubah ikut dicabut bila sesi disimpan di database.
+- Migration `2026_12_16_000001_add_otp_columns_to_users_table.php` menambah kolom OTP dan mengisi `email_verified_at` untuk semua akun lama.
+- `App\Services\Auth\EmailOtp`, `RegistrationOtpNotification`, `RegisterController`, view `auth/register` dan `auth/verify-otp`.
+- Tests: `tests/Feature/OtpRegistrationTest.php`.
+
+### Changed
+
+- Nilai database untuk Mahasiswa tetap `student`; tampilannya "Mahasiswa". Nilai baru: `user`.
+- Login menolak akun yang belum verifikasi OTP dan mengirim ke halaman verifikasi dengan kode baru.
+- Akun buatan admin (form dan impor) langsung terverifikasi.
+- Pengajuan hosting hanya untuk Admin dan Mahasiswa. Role User melihat pemberitahuan dan tidak melihat tombol Ajukan Hosting.
+- Aturan email kampus saat ganti email di profil hanya berlaku untuk Mahasiswa.
+- Filter peran di daftar Pengguna dan form tambah pengguna mendukung peran User.
+- Tes lama yang mengharapkan `/register` bernilai 404 diperbarui.
+
+### Catatan
+
+- `MAIL_MAILER` bawaan adalah `log`: kode OTP hanya tertulis di `storage/logs/laravel.log` sampai SMTP diatur.
+- Mengganti email di profil menghapus status verifikasi, jadi login berikutnya meminta OTP ke email baru (perilaku lama, kini berdampak).
+
+---
+
+## 2026-12-15 — Panel Admin redesign (reference screenshot) and matching UI across the site
+
+### Added
+
+- **New Panel Admin layout** (`resources/views/admin/projects/index.blade.php`): header with icon tile and two actions, four summary cards (Menunggu Verifikasi, Hosting Aktif, Ditolak / Revisi, aaPanel VM 2), status tabs with counts, search, Semester and Stack filters, a bulk-action bar that appears only when rows are selected, a table with Semester and dot-style status chips, and numbered pagination with a "Menampilkan x–y dari z" line.
+- **Semester on projects.** Migration `2026_12_15_000001_add_semester_to_projects_table.php` adds `projects.semester` and fills existing rows from their submission date. New projects get the current semester automatically. Ganjil = Aug–Jan, Genap = Feb–Jul (`Project::semesterFor()`, `Project::semesterOptions()`).
+- **Sync aaPanel** button (`POST admin/aapanel/sync`, `admin.aapanel.sync`): refreshes the server status card. In `mock` mode it says that no real check was made.
+- **Server status card**: `App\Services\Hosting\ServerStatus` reads RAM and disk from aaPanel (`/system?action=GetNetWork`, `/system?action=GetDiskInfo`), cached 60 seconds, 5 second timeout, so a dead aaPanel never stalls the page. States: Online, Offline, Simulasi (mock). `AaPanelClient::withTimeout()` added.
+- **Cleanup Semester** (`POST admin/projects/cleanup-semester`, `admin.projects.cleanup`): dialog to pick a semester and type `HAPUS`. Runs the same delete flow as the Hapus button for each project in that semester. Projects that are provisioning or already deleting are skipped and listed.
+- `<x-page-header>` component, `vendor/pagination/tefa.blade.php`, `ProjectStatus::shortLabel()/chipClasses()/dotClasses()`, `ProjectStack::shortLabel()`.
+- Tests: `tests/Feature/AdminPanelRedesignTest.php` (semester labels, auto semester, sync, server status online/offline, cleanup with confirmation, admin-only).
+
+### Changed
+
+- **Navbar**: Panel Admin, Pengguna, a divider, then Proyek Saya and Ajukan Hosting. Active tab gets a pill and an orange underline. The "Profil" tab is gone; the name and role badge open the profile. Mobile menu uses the same order.
+- Page background is lighter, cards are plain bordered (colored top accents removed).
+- Page headers on Proyek Saya, project detail (admin and student), apply and edit forms, Pengguna and Profil now share one header style instead of the gradient banners.
+- Status filter: the dropdown became tabs (Semua, Menunggu, Aktif, Ditolak). Gagal and Diproses tabs appear only when they have projects.
+- Admin list page size 15 → 10. The list defaults to the current semester; "Semester: Semua" shows everything.
+- The amber "upload ulang menunggu" banner moved into the first summary card and the status column.
+- `tests/Feature/AdminProjectFilterTest.php` rewritten for tabs, semester and stack filters.
+
+### Not done
+
+- No SSL column in the table: the app does not store SSL status, so showing a badge would be invented data.
+- Not run: PHP is not available in the build environment, so the test suite and migration have not been executed.
+
+---
+
 ## 2026-12-09 — Dropdown status filter, Laravel SSH deploy, admin code review tools, legacy cleanup and live-server update checklist
 
 ### Added

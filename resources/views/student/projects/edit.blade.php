@@ -4,11 +4,8 @@
 
 @section('content')
 <div class="max-w-3xl mx-auto">
-    <div class="mb-6">
-        <a href="{{ route('projects.show', $project) }}" class="text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Detail Proyek</a>
-        <h1 class="font-heading text-2xl font-bold text-[#142559] mt-2">Perbaiki Pengajuan Hosting</h1>
-        <p class="text-sm text-slate-600">Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin.</p>
-    </div>
+    <a href="{{ route('projects.show', $project) }}" class="mb-3 inline-flex items-center text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Detail Proyek</a>
+    <x-page-header title="Perbaiki Pengajuan Hosting" subtitle="Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin." />
 
     @if($project->rejection_reason)
         <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
@@ -17,7 +14,7 @@
     @endif
 
     <form method="POST" action="{{ route('projects.update', $project) }}" enctype="multipart/form-data"
-        class="bg-white border border-slate-200 border-t-4 border-t-[#fe9a05] rounded-2xl shadow-sm p-4 sm:p-6 space-y-5">
+        class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5">
         @csrf
         @method('PUT')
         @include('student.projects._form')

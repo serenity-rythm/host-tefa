@@ -28,5 +28,7 @@
     @case('arrow')<path d="M5 12h14M13 6l6 6-6 6"/>@break
     @case('chart')<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>@break
     @case('shield')<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>@break
+    @case('edit')<path d="M4 20h4l10.5-10.5a2.12 2.12 0 00-3-3L5 17v3z"/><path d="M13 8l3 3"/>@break
+    @case('trash')<path d="M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>@break
 @endswitch
 </svg>

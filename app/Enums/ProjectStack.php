@@ -12,13 +12,13 @@ enum ProjectStack: string
 
     public function label(): string
     {
-        return match ($this) {
-            self::StaticHtml => 'Static HTML / CSS / JS',
-            self::PhpNative => 'PHP Native',
-            self::Laravel => 'Laravel',
-            self::NodeJs => 'Node.js',
-            self::Python => 'Python',
-        };
+        return (string) config("stacks.stacks.{$this->value}.label", $this->value);
+    }
+
+    /** Nama pendek untuk chip di daftar admin. */
+    public function shortLabel(): string
+    {
+        return (string) config("stacks.stacks.{$this->value}.short_label", $this->value);
     }
 
     public function usesPhp(): bool

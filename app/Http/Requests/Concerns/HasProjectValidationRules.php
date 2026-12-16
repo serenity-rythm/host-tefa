@@ -48,7 +48,7 @@ trait HasProjectValidationRules
                 $uniqueSubdomain,
             ],
             'stack' => ['required', new Enum(ProjectStack::class)],
-            'php_version' => ['nullable', Rule::in(['81', '82', '83', '84'])],
+            'php_version' => ['nullable', Rule::in(array_keys((array) config('stacks.php_versions', [])))],
             'needs_database' => ['nullable', 'boolean'],
             'source_type' => ['required', Rule::in(['zip', 'git'])],
             'zip_file' => [
@@ -67,6 +67,54 @@ trait HasProjectValidationRules
             ],
             'git_branch' => ['nullable', 'string', 'max:80', 'regex:/^[a-zA-Z0-9][a-zA-Z0-9._\/-]*$/'],
             'start_command' => ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9._:$=\/\s-]+$/'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    protected function stackValidationCallbacks(?\App\Models\Project $project = null): array
+    {
+        return [
+            function (Validator $validator) use ($project): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                if ($project) {
+                    $allowedStacks = $project->allowed_stacks
+                        ?: (array) config('stacks.student_defaults.allowed_stacks', []);
+                    $allowedPhpVersions = $project->allowed_php_versions
+                        ?: (array) config('stacks.student_defaults.allowed_php_versions', []);
+                    $allowDatabase = (bool) $project->allow_database;
+                } elseif ($this->user()?->isMahasiswa()) {
+                    $allowedStacks = (array) config('stacks.student_defaults.allowed_stacks', []);
+                    $allowedPhpVersions = (array) config('stacks.student_defaults.allowed_php_versions', []);
+                    $allowDatabase = (bool) config('stacks.student_defaults.allow_database', true);
+                } else {
+                    $plan = \App\Models\Plan::active()->whereKey($this->integer('plan_id'))->first();
+                    $allowedStacks = $plan?->allowed_stacks ?? [];
+                    $allowedPhpVersions = $plan?->allowed_php_versions ?? [];
+                    $allowDatabase = (bool) ($plan?->allow_database ?? false);
+                }
+
+                $stack = (string) $this->input('stack');
+                if (! in_array($stack, $allowedStacks, true)) {
+                    $validator->errors()->add('stack', 'Stack ini tidak didukung oleh paket atau akun Anda.');
+                }
+
+                $stackConfig = (array) config("stacks.stacks.{$stack}", []);
+                if (($stackConfig['requires_php_version'] ?? false) && blank($this->input('php_version'))) {
+                    $validator->errors()->add('php_version', 'Versi PHP wajib dipilih untuk stack ini.');
+                } elseif (($stackConfig['requires_php_version'] ?? false)
+                    && ! in_array((string) $this->input('php_version'), $allowedPhpVersions, true)) {
+                    $validator->errors()->add('php_version', 'Versi PHP ini tidak tersedia untuk paket atau akun Anda.');
+                }
+
+                if ($this->boolean('needs_database') && ! $allowDatabase) {
+                    $validator->errors()->add('needs_database', 'Paket atau akun Anda tidak mengizinkan Database MySQL.');
+                }
+            },
         ];
     }
 
