@@ -1,23 +1,27 @@
 <?php
 
-use App\Http\Controllers\Admin\ProjectReviewController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\InvoiceController as AdminInvoiceController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\ProjectReviewController;
 use App\Http\Controllers\Admin\ServiceController as AdminServiceController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ServiceController;
-use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RegisterController;
+use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\Student\ProjectController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/payments/midtrans/notification', MidtransNotificationController::class)
+    ->name('payments.midtrans.notification');
 
 Route::get('/', function () {
     if (! Auth::check()) {
@@ -74,7 +78,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/update-requests', [ProjectController::class, 'requestUpdate'])->name('projects.update-request');
     Route::post('/projects/{project}/update-requests/{updateRequest}/cancel', [ProjectController::class, 'cancelUpdate'])->name('projects.update-request.cancel');
     Route::post('/projects/{project}/service-change', [ProjectController::class, 'requestServiceChange'])->name('projects.service-change');
-    Route::post('/projects/{project}/mock-payment', [ProjectController::class, 'mockPayment'])->name('projects.mock-payment');
+    Route::post('/projects/{project}/payment', [ProjectController::class, 'startPayment'])->name('projects.payment');
 });
 
 Route::middleware(['auth', 'admin'])
@@ -107,7 +111,7 @@ Route::middleware(['auth', 'admin'])
         Route::post('/projects/{project}/update-requests/{updateRequest}/approve', [ProjectReviewController::class, 'approveUpdate'])->name('projects.update-request.approve');
         Route::post('/projects/{project}/update-requests/{updateRequest}/reject', [ProjectReviewController::class, 'rejectUpdate'])->name('projects.update-request.reject');
         Route::delete('/projects/{project}', [ProjectReviewController::class, 'destroy'])->name('projects.destroy');
-    
+
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');

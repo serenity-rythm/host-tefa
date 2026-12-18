@@ -3,7 +3,8 @@
 @section('title', 'Proyek Saya - TEFA JOSS PBL Hosting')
 
 @section('content')
-<x-page-header title="Proyek Hosting PBL Saya" subtitle="Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.">
+@php($isStudent = auth()->user()->isMahasiswa())
+<x-page-header :title="$isStudent ? 'Proyek Hosting PBL Saya' : 'Proyek Saya'" subtitle="Ajukan hosting, pantau status persetujuan admin, dan ajukan pembaruan kode proyek Anda.">
     <x-slot:actions>
         @if(auth()->user()->canSubmitHosting() && ! auth()->user()->hasReachedProjectLimit())
             <a href="{{ route('projects.create') }}"
@@ -18,7 +19,7 @@
     <div class="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center shadow-sm">
         <img src="{{ asset('images/tefa-joss-icon.png') }}" alt="" class="h-14 w-14 mx-auto mb-3 opacity-80">
         @if(auth()->user()->canSubmitHosting())
-            <p class="text-slate-700 mb-4 font-medium">Belum ada pengajuan hosting proyek PBL.</p>
+            <p class="text-slate-700 mb-4 font-medium">{{ $isStudent ? 'Belum ada pengajuan hosting proyek PBL.' : 'Belum ada pengajuan hosting.' }}</p>
             <a href="{{ route('projects.create') }}" class="inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95] px-5 py-2.5 text-sm font-heading font-semibold text-white hover:bg-[#142559]">
                 Buat Pengajuan Pertama
             </a>
@@ -31,11 +32,16 @@
     {{-- HP & tablet kecil: kartu --}}
     <ul class="md:hidden space-y-3" aria-label="Daftar proyek">
         @foreach($projects as $project)
+            @php($payment = $project->paymentOrder?->payments->sortByDesc('id')->first())
             <li class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <div class="font-semibold text-slate-900 break-words">{{ $project->project_title }}</div>
-                        <div class="text-xs text-slate-600 break-words">{{ $project->group_name }}</div>
+                        <div class="font-semibold text-slate-900 break-words">{{ $project->displayName() }}</div>
+                        @if($project->account_type === 'mahasiswa')
+                            <div class="text-xs text-slate-600 break-words">{{ $project->group_name }}</div>
+                        @else
+                            <div class="text-xs text-slate-600">{{ $project->plan?->name ?? 'Paket hosting' }} · {{ match ($project->payment_status) { 'lunas' => 'Lunas', 'menunggu_pembayaran' => 'Menunggu pembayaran', 'expired' => 'Kedaluwarsa', 'failed' => 'Gagal', default => ucfirst((string) $project->payment_status) } }}</div>
+                        @endif
                     </div>
                     <span class="shrink-0 inline-block px-2.5 py-0.5 rounded-full text-xs font-medium border {{ $project->status->badgeClasses() }}">
                         {{ $project->status->label() }}
@@ -59,6 +65,9 @@
                         <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-medium border border-amber-200">Upload ulang menunggu admin</span>
                     @endif
                 </div>
+                @if($payment?->payment_type)
+                    <div class="mt-2 text-xs text-slate-600">Metode pembayaran: {{ strtoupper(str_replace('_', ' ', $payment->payment_type)) }}</div>
+                @endif
 
                 <div class="mt-4 flex gap-2">
                     <a href="{{ route('projects.show', $project) }}" class="flex-1 inline-flex items-center justify-center min-h-[44px] rounded-lg bg-[#223e95]/10 text-[#223e95] text-sm font-semibold hover:bg-[#223e95] hover:text-white transition">
@@ -80,7 +89,7 @@
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50 text-slate-600 text-left">
                     <tr>
-                        <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Judul Proyek &amp; Kelompok</th>
+                        <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">{{ $isStudent ? 'Judul Proyek & Kelompok' : 'Nama Proyek & Paket' }}</th>
                         <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Subdomain</th>
                         <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Stack</th>
                         <th scope="col" class="px-5 py-3.5 font-heading font-semibold text-xs uppercase tracking-wider">Status</th>
@@ -89,10 +98,15 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                     @foreach($projects as $project)
+                        @php($payment = $project->paymentOrder?->payments->sortByDesc('id')->first())
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="px-5 py-3.5">
-                                <div class="font-semibold text-slate-900">{{ $project->project_title }}</div>
-                                <div class="text-xs text-slate-600">{{ $project->group_name }}</div>
+                                <div class="font-semibold text-slate-900">{{ $project->displayName() }}</div>
+                                @if($project->account_type === 'mahasiswa')
+                                    <div class="text-xs text-slate-600">{{ $project->group_name }}</div>
+                                @else
+                                    <div class="text-xs text-slate-600">{{ $project->plan?->name ?? 'Paket hosting' }} · {{ match ($project->payment_status) { 'lunas' => 'Lunas', 'menunggu_pembayaran' => 'Menunggu pembayaran', 'expired' => 'Kedaluwarsa', 'failed' => 'Gagal', default => ucfirst((string) $project->payment_status) } }}</div>
+                                @endif
                             </td>
                             <td class="px-5 py-3.5 font-mono text-xs break-all">
                                 @if($project->status === \App\Enums\ProjectStatus::Running)
@@ -113,6 +127,9 @@
                                 <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium border {{ $project->status->badgeClasses() }}">
                                     {{ $project->status->label() }}
                                 </span>
+                                @if($payment?->payment_type)
+                                    <div class="mt-1 text-xs text-slate-600">Pembayaran: {{ strtoupper(str_replace('_', ' ', $payment->payment_type)) }}</div>
+                                @endif
                                 @if($project->pendingUpdateRequest)
                                     <div class="mt-1 text-xs text-amber-800">Upload ulang menunggu admin</div>
                                 @endif

@@ -5,7 +5,7 @@
 @section('content')
 <div class="max-w-3xl mx-auto">
     <a href="{{ route('projects.show', $project) }}" class="mb-3 inline-flex items-center text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Detail Proyek</a>
-    <x-page-header title="Perbaiki Pengajuan Hosting" subtitle="Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin." />
+    <x-page-header :title="auth()->user()->isMahasiswa() ? 'Perbaiki Pengajuan Hosting PBL' : 'Perbaiki Pengajuan Hosting'" subtitle="Setelah disimpan, status pengajuan kembali menjadi Menunggu Persetujuan Admin." />
 
     @if($project->rejection_reason)
         <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">

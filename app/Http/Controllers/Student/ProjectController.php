@@ -8,9 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RequestProjectUpdateRequest;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
-use App\Models\Project;
 use App\Models\Plan;
+use App\Models\Project;
 use App\Models\ProjectUpdateRequest;
+use App\Models\User;
+use App\Services\MidtransSnapService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +32,7 @@ class ProjectController extends Controller
     {
         $projects = $request->user()
             ->projects()
-            ->with('pendingUpdateRequest')
+            ->with(['pendingUpdateRequest', 'paymentOrder.payments', 'plan'])
             ->latest()
             ->paginate(12);
 
@@ -81,7 +84,7 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function store(StoreProjectRequest $request): RedirectResponse
+    public function store(StoreProjectRequest $request, MidtransSnapService $midtrans): RedirectResponse
     {
         $data = $request->validated();
         $zipPath = null;
@@ -96,7 +99,7 @@ class ProjectController extends Controller
 
         $project = DB::transaction(function () use ($request, $data, $zipPath) {
             // Kunci baris akun agar dua permintaan bersamaan tidak lolos batas pengajuan.
-            $user = \App\Models\User::whereKey($request->user()->id)->lockForUpdate()->first();
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->first();
             if ($user->hasReachedProjectLimit()) {
                 return null;
             }
@@ -110,30 +113,31 @@ class ProjectController extends Controller
             }
 
             return Project::create([
-            'user_id' => $request->user()->id,
-            'group_name' => $data['group_name'],
-            'team_members' => $data['team_members'] ?? null,
-            'project_title' => $data['project_title'],
-            'description' => $data['description'] ?? null,
-            'subdomain' => $data['subdomain'],
-            'stack' => $data['stack'],
-            'php_version' => $data['php_version'] ?? config('hosting.aapanel.default_php_version', '83'),
-            'needs_database' => (bool) ($data['needs_database'] ?? false),
-            'source_type' => $data['source_type'],
-            'zip_path' => $zipPath,
-            'git_url' => $data['source_type'] === 'git' ? ($data['git_url'] ?? null) : null,
-            'git_branch' => ($data['git_branch'] ?? null) ?: 'main',
-            'start_command' => $data['start_command'] ?? null,
-            'account_type' => $user->isMahasiswa() ? 'mahasiswa' : 'umum',
-            'plan_id' => $plan?->id,
-            'price' => $plan ? $plan->price_monthly : 0,
-            'billing_period' => $plan?->billing_period,
-            'payment_status' => $plan ? 'menunggu_pembayaran' : 'gratis',
-            'allowed_stacks' => $plan ? ($plan->allowed_stacks ?? []) : (array) config('stacks.student_defaults.allowed_stacks', []),
-            'allowed_php_versions' => $plan ? ($plan->allowed_php_versions ?? []) : (array) config('stacks.student_defaults.allowed_php_versions', []),
-            'allow_database' => $plan ? (bool) $plan->allow_database : (bool) config('stacks.student_defaults.allow_database', true),
-            'max_databases' => $plan ? (int) $plan->max_databases : (int) config('stacks.student_defaults.max_databases', 1),
-            'status' => $plan ? ProjectStatus::PendingPayment : ProjectStatus::PendingApproval,
+                'user_id' => $request->user()->id,
+                'group_name' => $data['group_name'] ?? null,
+                'team_members' => $data['team_members'] ?? null,
+                'project_title' => $data['project_title'] ?? null,
+                'project_name' => $data['project_name'],
+                'description' => $data['description'] ?? null,
+                'subdomain' => $data['subdomain'],
+                'stack' => $data['stack'],
+                'php_version' => $data['php_version'] ?? config('hosting.aapanel.default_php_version', '83'),
+                'needs_database' => (bool) ($data['needs_database'] ?? false),
+                'source_type' => $data['source_type'],
+                'zip_path' => $zipPath,
+                'git_url' => $data['source_type'] === 'git' ? ($data['git_url'] ?? null) : null,
+                'git_branch' => ($data['git_branch'] ?? null) ?: 'main',
+                'start_command' => $data['start_command'] ?? null,
+                'account_type' => $user->isMahasiswa() ? 'mahasiswa' : 'umum',
+                'plan_id' => $plan?->id,
+                'price' => $plan ? $plan->priceFor($user) : 0,
+                'billing_period' => $plan?->billing_period,
+                'payment_status' => $plan ? 'menunggu_pembayaran' : 'gratis',
+                'allowed_stacks' => $plan ? ($plan->allowed_stacks ?? []) : (array) config('stacks.student_defaults.allowed_stacks', []),
+                'allowed_php_versions' => $plan ? ($plan->allowed_php_versions ?? []) : (array) config('stacks.student_defaults.allowed_php_versions', []),
+                'allow_database' => $plan ? (bool) $plan->allow_database : (bool) config('stacks.student_defaults.allow_database', true),
+                'max_databases' => $plan ? (int) $plan->max_databases : (int) config('stacks.student_defaults.max_databases', 1),
+                'status' => $plan ? ProjectStatus::PendingPayment : ProjectStatus::PendingApproval,
             ]);
         });
 
@@ -146,10 +150,22 @@ class ProjectController extends Controller
         }
 
         if ($project->payment_status === 'menunggu_pembayaran') {
-            $project->recordLog('submit', 'info', 'Pengajuan tersimpan. Menunggu pembayaran mock.', null, $request->user()->id);
+            try {
+                $checkout = $midtrans->checkout($project, $request->user());
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                return redirect()
+                    ->route('projects.show', $project)
+                    ->with('error', 'Pengajuan tersimpan, tetapi sesi pembayaran belum dapat dibuat. Silakan coba lagi.');
+            }
+
+            $project->recordLog('submit', 'info', 'Pengajuan tersimpan. Menunggu pembayaran Midtrans.', null, $request->user()->id);
+
             return redirect()
                 ->route('projects.show', $project)
-                ->with('success', 'Pengajuan tersimpan. Lakukan pembayaran mock untuk melanjutkan.');
+                ->with('snap_token', $checkout['token'])
+                ->with('success', 'Pengajuan tersimpan. Selesaikan pembayaran untuk mengirimnya ke persetujuan admin.');
         }
 
         $project->recordLog('submit', 'info', 'Pengajuan hosting gratis disimpan. Menunggu persetujuan admin.', null, $request->user()->id);
@@ -159,23 +175,29 @@ class ProjectController extends Controller
             ->with('success', 'Pengajuan berhasil dikirim. Menunggu persetujuan admin.');
     }
 
-    public function mockPayment(Request $request, Project $project): RedirectResponse
+    public function startPayment(Request $request, Project $project, MidtransSnapService $midtrans): JsonResponse|RedirectResponse
     {
         $this->authorizeOwnership($request, $project);
         abort_unless($request->user()->isUmum(), 403);
         abort_unless($project->status === ProjectStatus::PendingPayment, 422);
-        abort_unless($project->payment_status === 'menunggu_pembayaran', 422);
 
-        $project->update([
-            'payment_status' => 'lunas',
-            'paid_at' => now(),
-            'status' => ProjectStatus::PendingApproval,
-        ]);
-        $project->recordLog('mock_payment', 'success', 'Pembayaran mock berstatus Lunas. Pengajuan dikirim untuk persetujuan admin.', null, $request->user()->id);
+        try {
+            $checkout = $midtrans->checkout($project, $request->user());
+        } catch (\Throwable $exception) {
+            report($exception);
 
-        return redirect()
-            ->route('projects.show', $project)
-            ->with('success', 'Pembayaran mock berhasil. Status: Lunas. Pengajuan dikirim ke admin.');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Sesi pembayaran belum dapat dibuat. Silakan coba lagi.'], 502);
+            }
+
+            return redirect()->route('projects.show', $project)->with('error', 'Sesi pembayaran belum dapat dibuat. Silakan coba lagi.');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['token' => $checkout['token']]);
+        }
+
+        return redirect()->route('projects.show', $project)->with('snap_token', $checkout['token']);
     }
 
     public function show(Request $request, Project $project): View
@@ -183,6 +205,7 @@ class ProjectController extends Controller
         $this->authorizeOwnership($request, $project);
 
         $project->load([
+            'paymentOrder.payments',
             'deploymentLogs' => fn ($query) => $query->limit(30),
             'updateRequests',
         ]);
@@ -255,9 +278,10 @@ class ProjectController extends Controller
         }
 
         $project->update([
-            'group_name' => $data['group_name'],
+            'group_name' => $data['group_name'] ?? null,
             'team_members' => $data['team_members'] ?? null,
-            'project_title' => $data['project_title'],
+            'project_title' => $data['project_title'] ?? null,
+            'project_name' => $data['project_name'],
             'description' => $data['description'] ?? null,
             'subdomain' => $data['subdomain'],
             'stack' => $data['stack'],

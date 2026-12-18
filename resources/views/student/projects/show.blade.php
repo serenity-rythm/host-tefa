@@ -1,14 +1,15 @@
 @extends('layouts.app')
 
-@section('title', $project->project_title.' - TEFA JOSS')
+@section('title', $project->displayName().' - TEFA JOSS')
 
 @php
     $toneBorder = ['success' => 'border-emerald-500', 'danger' => 'border-rose-500', 'info' => 'border-[#2ea3f2]'];
+    $payment = $project->paymentOrder?->payments->sortByDesc('id')->first();
 @endphp
 
 @section('content')
 <a href="{{ route('projects.index') }}" class="mb-3 inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
-<x-page-header :title="$project->project_title" :subtitle="$project->group_name.($project->team_members ? ' • '.$project->team_members : '')">
+<x-page-header :title="$project->displayName()" :subtitle="$project->account_type === 'mahasiswa' ? trim(($project->group_name ?? '').($project->team_members ? ' • '.$project->team_members : '')) : ($project->plan?->name ?? 'Hosting umum')">
     <x-slot:actions>
         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->status->chipClasses() }}">
             <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->label() }}
@@ -26,21 +27,24 @@
     <div class="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900" role="status">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <strong>Status pembayaran: Menunggu Pembayaran</strong>
+                <strong>Status pembayaran: {{ match ($project->payment_status) { 'expired' => 'Kedaluwarsa', 'failed' => 'Gagal', default => 'Menunggu Pembayaran' } }}</strong>
                 <p class="mt-1">Paket {{ $project->plan?->name }} &bull; Total Rp {{ number_format($project->price, 0, ',', '.') }} &bull; {{ $project->billing_period === 'annual' ? '12 bulan' : ($project->billing_period === 'semiannual' ? '6 bulan' : ($project->billing_period === 'quarterly' ? '3 bulan' : '1 bulan')) }}</p>
                 <p class="mt-1 text-xs">Pengajuan belum dikirim untuk persetujuan admin sampai status menjadi Lunas.</p>
+                @if($project->paymentOrder?->expires_at)
+                    <p class="mt-1 text-xs">Batas pembayaran: {{ $project->paymentOrder->expires_at->format('d/m/Y H:i') }}</p>
+                @endif
             </div>
-            <form method="POST" action="{{ route('projects.mock-payment', $project) }}">
-                @csrf
-                <button type="submit" class="min-h-[44px] rounded-lg bg-[#223e95] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#142559]">
-                    Bayar Mock / Simulasikan Lunas
-                </button>
-            </form>
+            <button type="button" id="start-midtrans-payment" data-url="{{ route('projects.payment', $project) }}" class="min-h-[44px] rounded-lg bg-[#223e95] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#142559]">
+                {{ in_array($project->payment_status, ['failed', 'expired'], true) ? 'Coba Bayar Lagi' : 'Bayar dengan Midtrans' }}
+            </button>
         </div>
     </div>
 @elseif($project->payment_status === 'lunas')
     <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
         <strong>Status pembayaran: Lunas</strong> &bull; Rp {{ number_format($project->price, 0, ',', '.') }}
+        @if($payment?->payment_type)
+            &bull; Metode: {{ strtoupper(str_replace('_', ' ', $payment->payment_type)) }}
+        @endif
     </div>
 @elseif($project->account_type === 'mahasiswa')
     <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -324,6 +328,62 @@
         }
         radios.forEach(r => r.addEventListener('change', sync));
         sync();
+    })();
+
+    (function () {
+        const clientKey = @json(config('midtrans.client_key'));
+        const production = @json((bool) config('midtrans.is_production'));
+        const snapToken = @json(session('snap_token'));
+        const csrfToken = @json(csrf_token());
+        const button = document.getElementById('start-midtrans-payment');
+        const script = document.createElement('script');
+        script.src = production
+            ? 'https://app.midtrans.com/snap/snap.js'
+            : 'https://app.sandbox.midtrans.com/snap/snap.js';
+        script.setAttribute('data-client-key', clientKey || '');
+
+        if (!clientKey || (!snapToken && !button)) return;
+
+        function openSnap(token) {
+            window.snap.pay(token, {
+                onSuccess: function () { window.location.reload(); },
+                onPending: function () { window.location.reload(); },
+                onError: function () { alert('Pembayaran belum berhasil. Silakan coba kembali.'); },
+            });
+        }
+
+        script.onload = function () {
+            if (snapToken) openSnap(snapToken);
+        };
+        document.head.appendChild(script);
+
+        if (button) {
+            button.addEventListener('click', async function () {
+                button.disabled = true;
+                try {
+                    if (!window.snap) {
+                        await new Promise((resolve, reject) => {
+                            script.addEventListener('load', resolve, { once: true });
+                            script.addEventListener('error', reject, { once: true });
+                        });
+                    }
+                    const response = await fetch(button.dataset.url, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.message || 'Sesi pembayaran tidak dapat dibuat.');
+                    openSnap(result.token);
+                } catch (error) {
+                    alert(error.message || 'Sesi pembayaran tidak dapat dibuat.');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
     })();
 </script>
 @endsection

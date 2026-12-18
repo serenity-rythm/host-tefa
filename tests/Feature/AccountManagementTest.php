@@ -8,8 +8,8 @@ use App\Models\Project;
 use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -27,7 +27,9 @@ class AccountManagementTest extends TestCase
     {
         return [
             'group_name' => 'Kelompok 1',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Proyek '.$sub,
+            'project_name' => 'Proyek '.$sub,
             'subdomain' => $sub,
             'stack' => ProjectStack::StaticHtml->value,
             'source_type' => 'git',
@@ -112,7 +114,7 @@ class AccountManagementTest extends TestCase
             'password' => 'passwordbaru1', 'password_confirmation' => 'passwordbaru1',
         ])->assertRedirect(route('login'));
 
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('passwordbaru1', $user->fresh()->password));
+        $this->assertTrue(Hash::check('passwordbaru1', $user->fresh()->password));
         $this->post(route('password.store'), [
             'token' => $token, 'email' => $user->email,
             'password' => 'lainlagi123', 'password_confirmation' => 'lainlagi123',
@@ -178,7 +180,7 @@ class AccountManagementTest extends TestCase
 
         $this->actingAs($admin)->put(route('admin.users.password', $student), ['password' => 'barupass123'])
             ->assertSessionHas('created_accounts');
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('barupass123', $student->fresh()->password));
+        $this->assertTrue(Hash::check('barupass123', $student->fresh()->password));
 
         $this->actingAs($admin)->put(route('admin.users.password', $student), ['password' => 'short'])
             ->assertSessionHasErrors('password');

@@ -1,11 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Admin Review: '.$project->project_title.' - TEFA JOSS')
+@section('title', 'Admin Review: '.$project->displayName().' - TEFA JOSS')
 
 @section('content')
 <a href="{{ route('admin.projects.index') }}" class="mb-3 inline-flex items-center min-h-[44px] sm:min-h-0 text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Daftar Pengajuan</a>
-<x-page-header :title="$project->project_title" :subtitle="$project->group_name.' • Diajukan oleh '.$project->user->name.' ('.$project->user->email.')'">
+<x-page-header :title="$project->displayName()" :subtitle="($project->group_name ?: 'Perorangan').' • Diajukan oleh '.$project->user->name.' ('.$project->user->email.')'">
     <x-slot:actions>
+        <span class="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->account_type === 'mahasiswa' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800' }}">
+            {{ $project->account_type === 'mahasiswa' ? 'Mahasiswa' : 'Umum' }}
+        </span>
         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->status->chipClasses() }}">
             <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->label() }}
         </span>
@@ -24,6 +27,10 @@
                 <div>
                     <dt class="text-slate-600">Stack</dt>
                     <dd class="font-medium">{{ $project->stack->label() }} @if($project->stack->usesPhp()) (PHP {{ $project->php_version }}) @endif</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-600">Identitas Kelompok</dt>
+                    <dd>{{ $project->group_name ?: 'Perorangan' }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-600">Anggota Kelompok</dt>

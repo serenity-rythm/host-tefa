@@ -170,13 +170,17 @@
         </label>
         <ul class="divide-y divide-slate-200 border-t border-slate-200" aria-label="Daftar proyek">
             @forelse($projects as $project)
+                @php($payment = $project->paymentOrder?->payments->sortByDesc('id')->first())
                 <li class="p-4">
                     <div class="flex items-start gap-3">
-                        <input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check mt-1" aria-label="Pilih {{ $project->project_title }}">
+                        <input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check mt-1" aria-label="Pilih {{ $project->displayName() }}">
                         <div class="min-w-0 flex-1">
-                            <div class="break-words font-semibold text-slate-900">{{ $project->project_title }}</div>
+                            <div class="break-words font-semibold text-slate-900">{{ $project->displayName() }}</div>
                             <div class="break-all font-mono text-xs text-[#223e95]">{{ $project->fullDomain() }}</div>
-                            <div class="mt-1 break-words text-xs text-slate-600">{{ $project->group_name }} &bull; {{ $project->user->name }}</div>
+                            <div class="mt-1 break-words text-xs text-slate-600">
+                                <span class="mr-1 rounded-full px-2 py-0.5 font-semibold {{ $project->account_type === 'mahasiswa' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800' }}">{{ $project->account_type === 'mahasiswa' ? 'Mahasiswa' : 'Umum' }}</span>
+                                {{ $project->group_name ?: 'Perorangan' }} &bull; {{ $project->user->name }}
+                            </div>
                         </div>
                         <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ $project->status->chipClasses() }}">
                             <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->shortLabel() }}
@@ -194,6 +198,9 @@
                         <span class="{{ $project->payment_status === 'lunas' || $project->payment_status === 'gratis' ? 'text-emerald-700' : 'text-orange-700' }}">
                             {{ match ($project->payment_status) { 'lunas' => 'Lunas', 'gratis' => 'Gratis', 'menunggu_pembayaran' => 'Menunggu Pembayaran', default => ucfirst(str_replace('_', ' ', $project->payment_status)) } }}
                         </span>
+                        @if($payment?->payment_type)
+                            <span class="text-slate-600">Metode: {{ strtoupper(str_replace('_', ' ', $payment->payment_type)) }}</span>
+                        @endif
                         @if($project->pendingUpdateRequest)
                             <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800">Upload ulang menunggu</span>
                         @endif
@@ -215,7 +222,7 @@
             <thead class="border-y border-slate-200 bg-white text-left text-xs uppercase tracking-wider text-slate-500">
                 <tr>
                     <th scope="col" class="w-12 py-3.5 pl-5 pr-2"><input type="checkbox" class="select-all" aria-label="Pilih semua di halaman ini"></th>
-                    <th scope="col" class="px-4 py-3.5 font-semibold">Kelompok &amp; Mahasiswa</th>
+                    <th scope="col" class="px-4 py-3.5 font-semibold">Kelompok &amp; Pemohon</th>
                     <th scope="col" class="px-4 py-3.5 font-semibold">Proyek &amp; Subdomain</th>
                     <th scope="col" class="px-4 py-3.5 font-semibold">Stack / DB</th>
                     <th scope="col" class="px-4 py-3.5 font-semibold">Harga / Pembayaran</th>
@@ -226,14 +233,18 @@
             </thead>
             <tbody class="divide-y divide-slate-200">
                 @forelse($projects as $project)
+                    @php($payment = $project->paymentOrder?->payments->sortByDesc('id')->first())
                     <tr class="group/row transition hover:bg-slate-50 has-[:checked]:bg-sky-50/80">
-                        <td class="py-4 pl-5 pr-2"><input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check" aria-label="Pilih {{ $project->project_title }}"></td>
+                        <td class="py-4 pl-5 pr-2"><input type="checkbox" form="bulk-form" name="ids[]" value="{{ $project->id }}" class="row-check" aria-label="Pilih {{ $project->displayName() }}"></td>
                         <td class="px-4 py-4">
-                            <div class="font-semibold text-slate-900">{{ $project->group_name }}</div>
-                            <div class="break-all text-xs text-slate-600">{{ $project->user->name }} ({{ $project->user->email }})</div>
+                            <div class="font-semibold text-slate-900">{{ $project->group_name ?: 'Perorangan' }}</div>
+                            <div class="break-all text-xs text-slate-600">
+                                <span class="mr-1 rounded-full px-2 py-0.5 font-semibold {{ $project->account_type === 'mahasiswa' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800' }}">{{ $project->account_type === 'mahasiswa' ? 'Mahasiswa' : 'Umum' }}</span>
+                                {{ $project->user->name }} ({{ $project->user->email }})
+                            </div>
                         </td>
                         <td class="px-4 py-4">
-                            <div class="font-semibold text-slate-900">{{ $project->project_title }}</div>
+                            <div class="font-semibold text-slate-900">{{ $project->displayName() }}</div>
                             @if($project->status === \App\Enums\ProjectStatus::Running)
                                 <a href="{{ $project->siteUrl() }}" target="_blank" rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1 break-all text-xs font-medium text-[#223e95] hover:underline">
@@ -262,6 +273,9 @@
                             <div class="mt-1 text-xs {{ $project->payment_status === 'lunas' || $project->payment_status === 'gratis' ? 'text-emerald-700' : 'text-orange-700' }}">
                                 {{ match ($project->payment_status) { 'lunas' => 'Lunas', 'gratis' => 'Gratis', 'menunggu_pembayaran' => 'Menunggu Pembayaran', default => ucfirst(str_replace('_', ' ', $project->payment_status)) } }}
                             </div>
+                            @if($payment?->payment_type)
+                                <div class="mt-1 text-xs text-slate-600">Metode: {{ strtoupper(str_replace('_', ' ', $payment->payment_type)) }}</div>
+                            @endif
                         </td>
                         <td class="whitespace-nowrap px-4 py-4">
                             <div class="font-semibold text-slate-900">{{ $project->semester ?? '-' }}</div>

@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
     'group_name',
     'team_members',
     'project_title',
+    'project_name',
     'description',
     'subdomain',
     'semester',
@@ -142,6 +143,11 @@ class Project extends Model
         return $this->belongsTo(Plan::class);
     }
 
+    public function paymentOrder(): HasOne
+    {
+        return $this->hasOne(Order::class)->latestOfMany();
+    }
+
     public function deploymentLogs(): HasMany
     {
         return $this->hasMany(DeploymentLog::class)->latest();
@@ -172,6 +178,11 @@ class Project extends Model
     public function serviceName(): string
     {
         return 'pbl-'.preg_replace('/[^a-z0-9-]+/', '-', $this->subdomain);
+    }
+
+    public function displayName(): string
+    {
+        return $this->project_name ?: ($this->project_title ?: 'Nama Proyek');
     }
 
     public function isEditableByStudent(): bool

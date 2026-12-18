@@ -5,7 +5,7 @@
 @section('content')
 <div class="max-w-3xl mx-auto">
     <a href="{{ route('projects.index') }}" class="mb-3 inline-flex items-center text-sm text-[#223e95] font-medium hover:underline">&larr; Kembali ke Proyek Saya</a>
-    <x-page-header title="Formulir Pengajuan Hosting PBL" subtitle="Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server." />
+    <x-page-header :title="auth()->user()->isMahasiswa() ? 'Formulir Pengajuan Hosting PBL' : 'Formulir Pengajuan Hosting'" subtitle="Pengajuan akan diverifikasi admin TEFA JOSS sebelum di-deploy ke server." />
 
     @if(auth()->user()->isMahasiswa())
         <div class="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
@@ -41,7 +41,7 @@
                             @endif
                             <span class="rounded bg-slate-100 px-2 py-1">{{ $plan->disk_gb }} GB</span>
                         </div>
-                        <div class="mt-5 text-xl font-bold text-slate-900">Rp {{ number_format($plan->price_monthly, 0, ',', '.') }}</div>
+                        <div class="mt-5 text-xl font-bold text-slate-900">Rp {{ number_format($plan->priceFor(auth()->user()), 0, ',', '.') }}</div>
                         <div class="text-xs text-slate-500">/ {{ $plan->billing_period === 'annual' ? '12 bulan' : ($plan->billing_period === 'semiannual' ? '6 bulan' : ($plan->billing_period === 'quarterly' ? '3 bulan' : 'bulan')) }}</div>
                         <a href="{{ route('projects.create', ['plan' => $plan->id]) }}" class="mt-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#223e95] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#142559]">Pilih Paket</a>
                     </article>
@@ -53,9 +53,9 @@
             <h2 class="font-heading font-bold text-[#142559]">Ringkasan Pesanan</h2>
             <dl class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div><dt class="text-slate-500">Paket</dt><dd class="mt-1 font-semibold">{{ $selectedPlan->name }}</dd></div>
-                <div><dt class="text-slate-500">Harga</dt><dd class="mt-1 font-semibold">Rp {{ number_format($selectedPlan->price_monthly, 0, ',', '.') }}</dd></div>
+                <div><dt class="text-slate-500">Harga</dt><dd class="mt-1 font-semibold">Rp {{ number_format($selectedPlan->priceFor(auth()->user()), 0, ',', '.') }}</dd></div>
                 <div><dt class="text-slate-500">Periode</dt><dd class="mt-1 font-semibold">{{ $selectedPlan->billing_period === 'annual' ? '12 bulan' : ($selectedPlan->billing_period === 'semiannual' ? '6 bulan' : ($selectedPlan->billing_period === 'quarterly' ? '3 bulan' : '1 bulan')) }}</dd></div>
-                <div><dt class="text-slate-500">Pembayaran</dt><dd class="mt-1 font-semibold text-orange-700">Menunggu Pembayaran (Mock)</dd></div>
+                <div><dt class="text-slate-500">Pembayaran</dt><dd class="mt-1 font-semibold text-orange-700">Pembayaran Midtrans</dd></div>
             </dl>
         </div>
     @endif

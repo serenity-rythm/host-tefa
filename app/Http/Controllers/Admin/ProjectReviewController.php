@@ -49,7 +49,7 @@ class ProjectReviewController extends Controller
 
         $q = Search::clean($request->query('q'));
 
-        $query = Project::with(['user', 'pendingUpdateRequest'])->latest();
+        $query = Project::with(['user', 'pendingUpdateRequest', 'paymentOrder.payments'])->latest();
         if ($semester) {
             $query->where('semester', $semester);
         }
@@ -64,7 +64,7 @@ class ProjectReviewController extends Controller
         if ($q !== '') {
             $needle = Search::needle($q);
             $query->where(function ($w) use ($q, $needle) {
-                Search::apply($w, $q, ['projects.project_title', 'projects.subdomain', 'projects.group_name', 'projects.team_members']);
+                Search::apply($w, $q, ['projects.project_name', 'projects.project_title', 'projects.subdomain', 'projects.group_name', 'projects.team_members']);
                 $w->orWhereHas('user', fn ($u) => $u
                     ->whereRaw("users.name LIKE ? ESCAPE '!'", [$needle])
                     ->orWhereRaw("users.email LIKE ? ESCAPE '!'", [$needle]));
@@ -264,6 +264,10 @@ class ProjectReviewController extends Controller
     private function approveProject(Project $project, int $adminId): bool
     {
         if (! in_array($project->status, [ProjectStatus::PendingApproval, ProjectStatus::Rejected], true)) {
+            return false;
+        }
+
+        if ($project->account_type === 'umum' && ! $project->paymentOrder()->where('status', 'paid')->exists()) {
             return false;
         }
 

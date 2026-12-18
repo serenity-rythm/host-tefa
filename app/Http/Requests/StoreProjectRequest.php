@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\HasProjectValidationRules;
+use App\Models\Plan;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class StoreProjectRequest extends FormRequest
 {
@@ -19,6 +21,7 @@ class StoreProjectRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareSubdomainForValidation();
+        $this->prepareProjectNameForValidation();
     }
 
     /**
@@ -40,12 +43,12 @@ class StoreProjectRequest extends FormRequest
     }
 
     /**
-     * @return array<int, callable(\Illuminate\Validation\Validator): void>
+     * @return array<int, callable(Validator): void>
      */
     public function after(): array
     {
         return [
-            function (\Illuminate\Validation\Validator $validator): void {
+            function (Validator $validator): void {
                 if ($this->user()?->hasReachedProjectLimit()) {
                     $limit = $this->user()->isMahasiswa()
                         ? (int) config('hosting.student_max_projects', 1)
@@ -67,7 +70,7 @@ class StoreProjectRequest extends FormRequest
                 }
                 if ($this->user()?->isUmum()) {
                     $planId = $this->integer('plan_id');
-                    $plan = $planId ? \App\Models\Plan::find($planId) : null;
+                    $plan = $planId ? Plan::find($planId) : null;
                     if (! $plan || ! $plan->is_active) {
                         $validator->errors()->add('plan_id', 'Pilih paket yang Tampil dan tersedia.');
                     }

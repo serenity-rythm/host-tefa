@@ -1,10 +1,13 @@
 @php
     $currentStack = old('stack', isset($project) ? $project->stack->value : 'laravel');
     $currentSource = old('source_type', isset($project) ? $project->source_type : 'zip');
+    $currentProjectName = old('project_name', $project->project_name ?? $project->project_title ?? '');
+    $isStudent = auth()->user()->isMahasiswa();
     $allowedPhpVersions = $allowedPhpVersions ?? (array) config('stacks.student_defaults.allowed_php_versions', []);
     $allowDatabase = $allowDatabase ?? (bool) config('stacks.student_defaults.allow_database', true);
 @endphp
 
+@if($isStudent)
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div>
         <label for="f-group-name" class="block text-sm font-medium text-slate-700 mb-1">Identitas Kelompok *</label>
@@ -15,19 +18,20 @@
     </div>
 
     <div>
-        <label for="f-team-members" class="block text-sm font-medium text-slate-700 mb-1">Anggota Kelompok</label>
+        <label for="f-team-members" class="block text-sm font-medium text-slate-700 mb-1">Anggota Kelompok *</label>
         <input type="text" name="team_members" id="f-team-members" autocomplete="off"
             value="{{ old('team_members', $project->team_members ?? '') }}"
-            placeholder="Budi (230101), Siti (230102)"
+            placeholder="Budi (230101), Siti (230102)" required
             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
     </div>
 </div>
+@endif
 
 <div>
-    <label for="f-title" class="block text-sm font-medium text-slate-700 mb-1">Judul Proyek PBL *</label>
-    <input type="text" name="project_title" id="f-title" autocomplete="off"
-        value="{{ old('project_title', $project->project_title ?? '') }}"
-        placeholder="Sistem Informasi Manajemen Ruang Lab" required
+    <label for="f-project-name" class="block text-sm font-medium text-slate-700 mb-1">{{ $isStudent ? 'Judul Proyek PBL' : 'Nama Proyek' }} *</label>
+    <input type="text" name="project_name" id="f-project-name" autocomplete="off"
+        value="{{ $currentProjectName }}"
+        placeholder="{{ $isStudent ? 'Sistem Informasi Manajemen Ruang Lab' : 'Contoh: Website Portofolio' }}" required
         class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
 </div>
 

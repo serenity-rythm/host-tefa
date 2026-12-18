@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Enums\ProjectStack;
+use App\Models\Plan;
+use App\Models\Project;
 use App\Services\Hosting\ArchiveSecurityValidator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
@@ -20,6 +22,17 @@ trait HasProjectValidationRules
         }
     }
 
+    protected function prepareProjectNameForValidation(): void
+    {
+        if ($this->user()?->isMahasiswa()) {
+            if ($this->has('project_name')) {
+                $this->merge(['project_title' => $this->input('project_name')]);
+            } elseif ($this->has('project_title')) {
+                $this->merge(['project_name' => $this->input('project_title')]);
+            }
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -33,10 +46,13 @@ trait HasProjectValidationRules
             $uniqueSubdomain->ignore($ignoreProjectId);
         }
 
+        $isStudent = $this->user()?->isMahasiswa() ?? false;
+
         return [
-            'group_name' => ['required', 'string', 'max:120'],
-            'team_members' => ['nullable', 'string', 'max:500'],
-            'project_title' => ['required', 'string', 'max:180'],
+            'group_name' => $isStudent ? ['required', 'string', 'max:120'] : ['exclude'],
+            'team_members' => $isStudent ? ['required', 'string', 'max:500'] : ['exclude'],
+            'project_title' => $isStudent ? ['required', 'string', 'max:180'] : ['exclude'],
+            'project_name' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:2000'],
             'subdomain' => [
                 'required',
@@ -73,7 +89,7 @@ trait HasProjectValidationRules
     /**
      * @return array<int, callable(Validator): void>
      */
-    protected function stackValidationCallbacks(?\App\Models\Project $project = null): array
+    protected function stackValidationCallbacks(?Project $project = null): array
     {
         return [
             function (Validator $validator) use ($project): void {
@@ -87,12 +103,12 @@ trait HasProjectValidationRules
                     $allowedPhpVersions = $project->allowed_php_versions
                         ?: (array) config('stacks.student_defaults.allowed_php_versions', []);
                     $allowDatabase = (bool) $project->allow_database;
-                } elseif ($this->user()?->isMahasiswa()) {
+                } elseif ($this->user()?->isMahasiswa() || $this->user()?->isAdmin()) {
                     $allowedStacks = (array) config('stacks.student_defaults.allowed_stacks', []);
                     $allowedPhpVersions = (array) config('stacks.student_defaults.allowed_php_versions', []);
                     $allowDatabase = (bool) config('stacks.student_defaults.allow_database', true);
                 } else {
-                    $plan = \App\Models\Plan::active()->whereKey($this->integer('plan_id'))->first();
+                    $plan = Plan::active()->whereKey($this->integer('plan_id'))->first();
                     $allowedStacks = $plan?->allowed_stacks ?? [];
                     $allowedPhpVersions = $plan?->allowed_php_versions ?? [];
                     $allowDatabase = (bool) ($plan?->allow_database ?? false);

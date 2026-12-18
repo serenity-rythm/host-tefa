@@ -31,6 +31,7 @@ class SecurityHardeningTest extends TestCase
         ] as $badUrl) {
             $this->actingAs($student)->post(route('projects.store'), [
                 'group_name' => 'Kelompok 1',
+                'team_members' => 'Andi, Budi',
                 'project_title' => 'SSRF Test',
                 'subdomain' => 'kel1-ssrf',
                 'stack' => ProjectStack::StaticHtml->value,
@@ -55,6 +56,7 @@ class SecurityHardeningTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 1',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Zip Slip Test',
             'subdomain' => 'kel1-zipslip',
             'stack' => ProjectStack::StaticHtml->value,
@@ -71,6 +73,7 @@ class SecurityHardeningTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 1',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Cmd Test',
             'subdomain' => 'kel1-cmd',
             'stack' => ProjectStack::NodeJs->value,
@@ -107,6 +110,7 @@ class SecurityHardeningTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 3',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Proyek Baru',
             'subdomain' => 'kel2-reuse',
             'stack' => ProjectStack::StaticHtml->value,

@@ -4,14 +4,17 @@ namespace Tests\Feature;
 
 use App\Enums\ProjectStack;
 use App\Enums\ProjectStatus;
-use App\Jobs\DeleteProjectJob;
 use App\Jobs\ProvisionProjectJob;
 use App\Jobs\RedeployProjectJob;
-use App\Models\Project;
+use App\Models\Order;
 use App\Models\Plan;
+use App\Models\Project;
 use App\Models\User;
+use App\Services\MidtransSnapService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -29,9 +32,17 @@ class PblHostingWorkflowTest extends TestCase
         $this->assertSame('umum', User::accountTypeForEmail('member@gmail.com'));
     }
 
-    public function test_general_user_requires_active_plan_and_mock_payment(): void
+    public function test_general_user_checkout_uses_stored_plan_price_and_webhook_is_idempotent(): void
     {
         Storage::fake('local');
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'snap-test-token'], 201),
+        ]);
+        config([
+            'midtrans.server_key' => 'sandbox-server-key',
+            'midtrans.client_key' => 'sandbox-client-key',
+            'midtrans.enabled_methods' => ['qris', 'bca_va'],
+        ]);
         $general = User::factory()->create([
             'role' => 'user',
             'account_type' => 'umum',
@@ -66,12 +77,21 @@ class PblHostingWorkflowTest extends TestCase
 
         $this->actingAs($general)
             ->post(route('projects.store'), $payload)
-            ->assertSessionHasErrors('plan_id');
+            ->assertSessionHasErrors(['plan_id', 'project_name']);
+
+        $this->actingAs($general)
+            ->get(route('projects.create', ['plan' => $plan->id]))
+            ->assertOk()
+            ->assertSee('Nama Proyek')
+            ->assertDontSee('Identitas Kelompok')
+            ->assertDontSee('Anggota Kelompok')
+            ->assertDontSee('Judul Proyek PBL');
 
         $response = $this->actingAs($general)
             ->post(route('projects.store'), [
                 'group_name' => 'Kelompok Umum',
                 'project_title' => 'Website Umum',
+                'project_name' => 'Website Umum',
                 'subdomain' => 'umum-test',
                 'stack' => ProjectStack::PhpNative->value,
                 'php_version' => '83',
@@ -86,15 +106,160 @@ class PblHostingWorkflowTest extends TestCase
         $this->assertSame(ProjectStatus::PendingPayment, $project->status);
         $this->assertSame('menunggu_pembayaran', $project->payment_status);
         $this->assertSame(125000, $project->price);
+        $this->assertSame('Website Umum', $project->project_name);
+        $this->assertNull($project->group_name);
+        $this->assertNull($project->team_members);
+        $this->assertNull($project->project_title);
+        $response->assertSessionHas('snap_token', 'snap-test-token');
+        $order = Order::where('project_id', $project->id)->firstOrFail();
+        $this->assertSame(125000, $order->amount);
+        $this->assertSame('pending', $order->status);
+        $this->assertTrue($order->expires_at->isFuture());
 
-        $this->actingAs($general)
-            ->post(route('projects.mock-payment', $project))
-            ->assertRedirect(route('projects.show', $project))
-            ->assertSessionHas('success');
+        Http::assertSent(fn ($request) => $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
+            && $request['transaction_details']['gross_amount'] === 125000
+            && is_int($request['transaction_details']['gross_amount'])
+            && $request['transaction_details']['gross_amount'] === array_sum(array_map(
+                fn ($item) => $item['price'] * $item['quantity'],
+                $request['item_details']
+            ))
+            && $request['enabled_payments'] === ['qris', 'bca_va']);
+
+        Queue::fake();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('admin.projects.index'))
+            ->assertOk()
+            ->assertSee('Perorangan')
+            ->assertSee('Umum')
+            ->assertSee('Website Umum');
+        $this->actingAs($admin)
+            ->get(route('admin.projects.show', $project))
+            ->assertOk()
+            ->assertSee('Perorangan')
+            ->assertSee('Umum');
+        $this->actingAs($admin)->post(route('admin.projects.approve', $project))
+            ->assertSessionHas('error');
+        $this->assertSame(ProjectStatus::PendingPayment, $project->fresh()->status);
+        Queue::assertNothingPushed();
+
+        $notification = [
+            'order_id' => $order->gateway_order_id,
+            'status_code' => '200',
+            'gross_amount' => '125000.00',
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'midtrans-transaction-123',
+            'payment_type' => 'qris',
+        ];
+        $notification['signature_key'] = hash('sha512', $notification['order_id'].$notification['status_code'].$notification['gross_amount'].'sandbox-server-key');
+
+        $invalidSignature = [...$notification, 'signature_key' => str_repeat('0', 128)];
+        $this->postJson(route('payments.midtrans.notification'), $invalidSignature)->assertForbidden();
+        $this->postJson(route('payments.midtrans.notification'), $notification)->assertOk();
 
         $project->refresh();
         $this->assertSame(ProjectStatus::PendingApproval, $project->status);
         $this->assertSame('lunas', $project->payment_status);
+
+        $this->actingAs($general)
+            ->get(route('projects.index'))
+            ->assertOk()
+            ->assertSee('Website Umum')
+            ->assertSee('Hosting Umum')
+            ->assertSee('Lunas')
+            ->assertDontSee('Kelompok Umum');
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'transaction_id' => 'midtrans-transaction-123',
+            'payment_type' => 'qris',
+            'status' => 'paid',
+        ]);
+
+        $this->postJson(route('payments.midtrans.notification'), $notification)->assertOk();
+        $this->assertSame('paid', $order->fresh()->status);
+
+        $pending = [...$notification, 'transaction_status' => 'pending'];
+        $pending['signature_key'] = hash('sha512', $pending['order_id'].$pending['status_code'].$pending['gross_amount'].'sandbox-server-key');
+        $this->postJson(route('payments.midtrans.notification'), $pending)->assertOk();
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertSame(ProjectStatus::PendingApproval, $project->fresh()->status);
+
+        $this->actingAs($admin)->post(route('admin.projects.approve', $project))
+            ->assertRedirect(route('admin.projects.show', $project));
+        $this->assertSame(ProjectStatus::Queued, $project->fresh()->status);
+        Queue::assertPushed(ProvisionProjectJob::class);
+    }
+
+    public function test_failed_snap_attempt_logs_safe_response_details_and_retry_uses_new_order_id(): void
+    {
+        $serverKey = 'secret-server-key';
+        Http::fakeSequence('https://app.sandbox.midtrans.com/snap/v1/transactions')
+            ->push(['error_messages' => ['Invalid key '.$serverKey]], 401)
+            ->push(['token' => 'snap-retry-token'], 201);
+        config([
+            'midtrans.server_key' => $serverKey,
+            'midtrans.client_key' => 'sandbox-client-key',
+        ]);
+        Log::spy();
+
+        $user = User::factory()->create(['role' => 'user', 'account_type' => 'umum']);
+        $plan = Plan::create([
+            'type' => 'shared',
+            'name' => 'Paket Tes',
+            'disk_gb' => 5,
+            'price_monthly' => 45000,
+            'billing_period' => 'monthly',
+            'php_version' => '83',
+            'is_active' => true,
+        ]);
+        $project = Project::create([
+            'user_id' => $user->id,
+            'project_name' => 'Proyek Tes',
+            'subdomain' => 'retry-test',
+            'stack' => ProjectStack::PhpNative,
+            'source_type' => 'git',
+            'git_url' => 'https://github.com/example/retry-test.git',
+            'account_type' => 'umum',
+            'plan_id' => $plan->id,
+            'price' => 45000,
+            'payment_status' => 'menunggu_pembayaran',
+            'status' => ProjectStatus::PendingPayment,
+        ]);
+
+        try {
+            app(MidtransSnapService::class)->checkout($project, $user);
+            $this->fail('The failed Midtrans response should not return a checkout token.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Midtrans gagal membuat sesi pembayaran. Periksa konfigurasi dan coba lagi.', $exception->getMessage());
+        }
+
+        Log::shouldHaveReceived('error')->once()->withArgs(function ($message, $context) use ($serverKey): bool {
+            return $message === 'Midtrans Snap token request failed.'
+                && str_contains($context['exception_message'], '401')
+                && str_contains($context['response_body'], 'Invalid key [REDACTED]')
+                && ! str_contains($context['exception_message'], $serverKey)
+                && ! str_contains($context['response_body'], $serverKey);
+        });
+
+        $checkout = app(MidtransSnapService::class)->checkout($project, $user);
+        $requests = Http::recorded()->map(fn ($pair) => $pair[0])->values();
+
+        $this->assertSame('snap-retry-token', $checkout['token']);
+        $this->assertCount(2, $requests);
+        $this->assertNotSame(
+            $requests[0]['transaction_details']['order_id'],
+            $requests[1]['transaction_details']['order_id']
+        );
+        foreach ($requests as $request) {
+            $grossAmount = $request['transaction_details']['gross_amount'];
+            $itemTotal = array_sum(array_map(
+                fn ($item) => $item['price'] * $item['quantity'],
+                $request['item_details']
+            ));
+
+            $this->assertIsInt($grossAmount);
+            $this->assertSame($itemTotal, $grossAmount);
+        }
     }
 
     public function test_hidden_plan_is_not_selectable_and_student_cannot_send_plan(): void
@@ -121,6 +286,7 @@ class PblHostingWorkflowTest extends TestCase
         $payload = [
             'group_name' => 'Kelompok',
             'project_title' => 'Proyek Umum',
+            'project_name' => 'Proyek Umum',
             'subdomain' => 'umum-hidden',
             'stack' => ProjectStack::PhpNative->value,
             'source_type' => 'git',
@@ -133,11 +299,99 @@ class PblHostingWorkflowTest extends TestCase
 
         $student = User::factory()->create(['role' => 'student', 'account_type' => 'mahasiswa']);
         $this->actingAs($student)
+            ->get(route('projects.create'))
+            ->assertOk()
+            ->assertSee('Judul Proyek PBL')
+            ->assertSee('Identitas Kelompok')
+            ->assertSee('Anggota Kelompok');
+
+        $missingMembers = [...$payload, 'subdomain' => 'student-no-members'];
+        unset($missingMembers['plan_id']);
+        $this->actingAs($student)
+            ->post(route('projects.store'), $missingMembers)
+            ->assertSessionHasErrors('team_members');
+
+        $this->actingAs($student)
             ->post(route('projects.store'), [
                 ...$payload,
+                'team_members' => 'Andi (230101)',
                 'subdomain' => 'student-no-plan',
             ])
             ->assertSessionHasErrors('plan_id');
+    }
+
+    public function test_midtrans_notifications_map_terminal_states_and_expire_unpaid_orders(): void
+    {
+        config(['midtrans.server_key' => 'sandbox-server-key']);
+        $user = User::factory()->create(['role' => 'user', 'account_type' => 'umum']);
+        $plan = Plan::create([
+            'type' => 'shared',
+            'name' => 'Paket Tes',
+            'disk_gb' => 5,
+            'price_monthly' => 45000,
+            'billing_period' => 'monthly',
+            'php_version' => '83',
+            'is_active' => true,
+        ]);
+
+        foreach ([
+            'pending' => 'pending',
+            'deny' => 'failed',
+            'expire' => 'expired',
+            'cancel' => 'failed',
+        ] as $transactionStatus => $expectedStatus) {
+            $project = Project::create([
+                'user_id' => $user->id,
+                'group_name' => 'Kelompok Tes',
+                'project_title' => 'Proyek '.$transactionStatus,
+                'subdomain' => 'test-'.$transactionStatus,
+                'stack' => ProjectStack::StaticHtml,
+                'source_type' => 'git',
+                'git_url' => 'https://github.com/example/project.git',
+                'account_type' => 'umum',
+                'plan_id' => $plan->id,
+                'price' => 45000,
+                'payment_status' => 'menunggu_pembayaran',
+                'status' => ProjectStatus::PendingPayment,
+            ]);
+            $order = Order::create([
+                'user_id' => $user->id,
+                'plan_id' => $plan->id,
+                'cycle_months' => 1,
+                'label' => $project->subdomain,
+                'status' => 'pending',
+                'project_id' => $project->id,
+                'gateway_order_id' => 'TEFA-'.$transactionStatus,
+                'amount' => 45000,
+                'expires_at' => now()->addDay(),
+            ]);
+            $order->payments()->create([
+                'user_id' => $user->id,
+                'amount' => 45000,
+                'status' => 'pending',
+            ]);
+            $notification = [
+                'order_id' => $order->gateway_order_id,
+                'status_code' => '200',
+                'gross_amount' => '45000.00',
+                'transaction_status' => $transactionStatus,
+                'transaction_id' => 'tx-'.$transactionStatus,
+                'payment_type' => 'bca_va',
+            ];
+            $notification['signature_key'] = hash('sha512', $notification['order_id'].$notification['status_code'].$notification['gross_amount'].'sandbox-server-key');
+
+            $this->postJson(route('payments.midtrans.notification'), $notification)->assertOk();
+            $this->assertSame($expectedStatus, $order->fresh()->status);
+            $this->assertSame($expectedStatus === 'pending' ? 'menunggu_pembayaran' : $expectedStatus, $project->fresh()->payment_status);
+        }
+
+        $pendingOrder = Order::where('gateway_order_id', 'TEFA-pending')->firstOrFail();
+        $pendingOrder->update(['expires_at' => now()->subMinute()]);
+
+        $this->artisan('payments:expire-pending')->assertExitCode(0);
+
+        $this->assertSame('expired', $pendingOrder->fresh()->status);
+        $this->assertSame('expired', $pendingOrder->project->fresh()->payment_status);
     }
 
     public function test_student_submission_saves_as_pending_approval_without_dispatching_job(): void
@@ -163,9 +417,12 @@ class PblHostingWorkflowTest extends TestCase
         $project = Project::firstOrFail();
         $response->assertRedirect(route('projects.show', $project));
         $response->assertSessionHas('success');
+        $this->assertSame('Sistem Booking Lab', $project->project_name);
 
         $this->assertSame(ProjectStatus::PendingApproval, $project->status);
         $this->assertTrue($project->needs_database);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
         Queue::assertNothingPushed();
     }
 
@@ -185,6 +442,7 @@ class PblHostingWorkflowTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 2',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Proyek B',
             'subdomain' => 'simlab',
             'stack' => ProjectStack::StaticHtml->value,
@@ -194,6 +452,7 @@ class PblHostingWorkflowTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 2',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Proyek C',
             'subdomain' => 'admin',
             'stack' => ProjectStack::StaticHtml->value,
@@ -231,6 +490,7 @@ class PblHostingWorkflowTest extends TestCase
         $this->actingAs($student)
             ->put(route('projects.update', $project), [
                 'group_name' => 'Kelompok 2',
+                'team_members' => 'Andi, Budi',
                 'project_title' => 'Aplikasi Kasir',
                 'subdomain' => 'kel2-kasir',
                 'stack' => ProjectStack::PhpNative->value,
@@ -268,6 +528,7 @@ class PblHostingWorkflowTest extends TestCase
 
         $this->actingAs($student)->post(route('projects.store'), [
             'group_name' => 'Kelompok 4',
+            'team_members' => 'Andi, Budi',
             'project_title' => 'Realtime IoT Dashboard',
             'subdomain' => 'kel4-iot',
             'stack' => ProjectStack::NodeJs->value,

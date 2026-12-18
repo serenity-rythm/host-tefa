@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Http\Requests\Concerns\HasProjectValidationRules;
 use App\Models\Project;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class UpdateProjectRequest extends FormRequest
 {
@@ -24,6 +25,7 @@ class UpdateProjectRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareSubdomainForValidation();
+        $this->prepareProjectNameForValidation();
     }
 
     /**
@@ -39,7 +41,7 @@ class UpdateProjectRequest extends FormRequest
     }
 
     /**
-     * @return array<int, callable(\Illuminate\Validation\Validator): void>
+     * @return array<int, callable(Validator): void>
      */
     public function after(): array
     {
