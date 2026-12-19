@@ -14,6 +14,12 @@
         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold {{ $project->status->chipClasses() }}">
             <span class="h-1.5 w-1.5 rounded-full {{ $project->status->dotClasses() }}"></span>{{ $project->status->label() }}
         </span>
+        @if($project->canUseFileManager())
+            <a href="{{ route('projects.files.index', $project) }}"
+                class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-[#223e95] bg-white text-[#223e95] text-sm font-semibold hover:bg-slate-50 transition">
+                File Manager
+            </a>
+        @endif
         @if($project->isEditableByStudent())
             <a href="{{ route('projects.edit', $project) }}"
                 class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#142559] text-white text-sm font-semibold hover:bg-[#223e95] transition">

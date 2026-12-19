@@ -212,6 +212,18 @@ class Project extends Model
         return $this->canStudentRedeploy() && ! $this->pendingUpdateRequest()->exists();
     }
 
+    /**
+     * File Manager hanya untuk proyek yang sudah disetujui, punya folder di server, dan sedang stabil
+     * (tidak saat provisioning/dihapus). Pemilik dan admin dicek di controller.
+     */
+    public function canUseFileManager(): bool
+    {
+        return (bool) config('hosting.file_manager.enabled', true)
+            && $this->approved_at !== null
+            && filled($this->remote_path)
+            && in_array($this->status, [ProjectStatus::Running, ProjectStatus::Failed], true);
+    }
+
     public function recordLog(string $action, string $status, string $message, ?string $output = null, ?int $userId = null): DeploymentLog
     {
         return $this->deploymentLogs()->create([

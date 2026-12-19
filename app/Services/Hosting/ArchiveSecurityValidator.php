@@ -109,9 +109,12 @@ class ArchiveSecurityValidator
                 $name = (string) ($stat['name'] ?? '');
                 $this->assertSafeEntryName($name);
 
-                // Tolak symlink (mode POSIX S_IFLNK = 0120000 pada 16 bit atas external_attributes).
-                $externalAttr = (int) ($stat['external_attributes'] ?? 0);
-                $unixMode = ($externalAttr >> 16) & 0170000;
+                // Tolak symlink (mode POSIX S_IFLNK = 0120000 pada 16 bit atas external attributes).
+                // statIndex() tidak memuat atribut ini, jadi dibaca lewat getExternalAttributesIndex().
+                $opsys = 0;
+                $externalAttr = 0;
+                $zip->getExternalAttributesIndex($i, $opsys, $externalAttr);
+                $unixMode = $opsys === ZipArchive::OPSYS_UNIX ? (($externalAttr >> 16) & 0170000) : 0;
                 if ($unixMode === 0120000) {
                     throw new RuntimeException("Arsip .zip mengandung symlink yang tidak diizinkan ({$name}).");
                 }

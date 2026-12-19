@@ -16,7 +16,7 @@ return [
 
     // false = mahasiswa tidak melihat kredensial DB / link phpMyAdmin di panel; admin yang mengelola.
     // Ubah ke true (HOSTING_STUDENT_VIEW_DB=true) bila kelompok perlu mengambil kredensial sendiri.
-    'student_can_view_database' => filter_var(env('HOSTING_STUDENT_VIEW_DB', false), FILTER_VALIDATE_BOOL),
+    'student_can_view_database' => filter_var(getenv('HOSTING_STUDENT_VIEW_DB') ?: false, FILTER_VALIDATE_BOOL),
 
     /*
     |--------------------------------------------------------------------------
@@ -100,6 +100,24 @@ return [
         'key_path' => env('HOSTING_LARAVEL_DEPLOY_KEY', storage_path('app/deploy_key')),
         'script' => env('HOSTING_LARAVEL_DEPLOY_SCRIPT', '/usr/local/bin/deploy-laravel.sh'),
         'timeout' => (int) env('HOSTING_LARAVEL_DEPLOY_TIMEOUT', 300),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | File Manager (per proyek)
+    |--------------------------------------------------------------------------
+    | Pengelola file berbasis web untuk folder root proyek. Tidak ada terminal/SSH.
+    | driver: "aapanel" = lewat API aaPanel (live), "local" = folder lokal storage/app/mock-sites
+    | (mock/dev/test). Kosong = otomatis (HOSTING_DRIVER=live -> aapanel, selain itu -> local).
+    | Kuota penyimpanan memakai student_storage_mb (mahasiswa) atau disk_gb paket (akun umum).
+    */
+    'file_manager' => [
+        'enabled' => filter_var(env('HOSTING_FILE_MANAGER', true), FILTER_VALIDATE_BOOL),
+        'driver' => env('HOSTING_FILE_MANAGER_DRIVER') ?: null,
+        'max_upload_mb' => (int) env('HOSTING_FILE_MANAGER_MAX_UPLOAD_MB', 50),
+        'max_edit_kb' => (int) env('HOSTING_FILE_MANAGER_MAX_EDIT_KB', 1024),
+        'max_files_per_upload' => (int) env('HOSTING_FILE_MANAGER_MAX_FILES', 10),
+        'max_list_entries' => (int) env('HOSTING_FILE_MANAGER_MAX_LIST', 1000),
     ],
 
     'database' => [

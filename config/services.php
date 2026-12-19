@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'github_actions' => [
+        'token' => env('GITHUB_ACTIONS_TOKEN'),
+        'owner' => env('GITHUB_ACTIONS_OWNER', 'serenity-rythm'),
+        'repository' => env('GITHUB_ACTIONS_REPOSITORY', 'host-tefa'),
+        'workflow' => env('GITHUB_ACTIONS_WORKFLOW', 'build-frontend.yml'),
+        'ref' => env('GITHUB_ACTIONS_REF', 'main'),
+    ],
+
 ];

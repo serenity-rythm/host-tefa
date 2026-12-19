@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\GitHubActionsController;
 use App\Http\Controllers\Admin\InvoiceController as AdminInvoiceController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ProjectReviewController;
@@ -16,7 +17,9 @@ use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\Student\FileManagerController;
 use App\Http\Controllers\Student\ProjectController;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -28,7 +31,9 @@ Route::get('/', function () {
         return redirect()->route('login');
     }
 
-    return Auth::user()->isAdmin()
+    $user = Auth::user();
+
+    return $user instanceof User && $user->isAdmin()
         ? redirect()->route('admin.projects.index')
         : redirect()->route('projects.index');
 })->name('home');
@@ -43,7 +48,6 @@ Route::middleware('guest')->group(function () {
     Route::post('/register/verify', [RegisterController::class, 'verify'])->middleware('throttle:15,1')->name('register.verify.submit');
     Route::post('/register/resend', [RegisterController::class, 'resend'])->middleware('throttle:4,1')->name('register.resend');
 
-    // Registrasi publik dinonaktifkan: akun dibuat admin lewat Panel Admin > Pengguna.
     Route::get('/forgot-password', [PasswordResetController::class, 'showForgot'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
@@ -79,6 +83,23 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/update-requests/{updateRequest}/cancel', [ProjectController::class, 'cancelUpdate'])->name('projects.update-request.cancel');
     Route::post('/projects/{project}/service-change', [ProjectController::class, 'requestServiceChange'])->name('projects.service-change');
     Route::post('/projects/{project}/payment', [ProjectController::class, 'startPayment'])->name('projects.payment');
+
+    // File Manager per proyek (tanpa terminal). Root folder ditentukan server dari data proyek.
+    Route::prefix('/projects/{project}/files')->name('projects.files.')->group(function () {
+        Route::get('/', [FileManagerController::class, 'index'])->name('index');
+        Route::middleware('throttle:240,1')->group(function () {
+            Route::get('/list', [FileManagerController::class, 'list'])->name('list');
+            Route::get('/content', [FileManagerController::class, 'content'])->name('content');
+        });
+        Route::middleware('throttle:90,1')->group(function () {
+            Route::put('/content', [FileManagerController::class, 'save'])->name('save');
+            Route::post('/create', [FileManagerController::class, 'create'])->name('create');
+            Route::post('/rename', [FileManagerController::class, 'rename'])->name('rename');
+            Route::delete('/item', [FileManagerController::class, 'delete'])->name('delete');
+            Route::post('/upload', [FileManagerController::class, 'upload'])->name('upload');
+            Route::post('/extract', [FileManagerController::class, 'extract'])->name('extract');
+        });
+    });
 });
 
 Route::middleware(['auth', 'admin'])
@@ -86,6 +107,10 @@ Route::middleware(['auth', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
+        Route::get('/actions', [GitHubActionsController::class, 'index'])->name('actions.index');
+        Route::post('/actions/dispatch', [GitHubActionsController::class, 'dispatch'])
+            ->middleware('throttle:3,1')
+            ->name('actions.dispatch');
         Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
         Route::get('/plans/create', [PlanController::class, 'create'])->name('plans.create');
         Route::post('/plans', [PlanController::class, 'store'])->name('plans.store');

@@ -90,6 +90,7 @@
             </div>
 
             <div class="tj-grid tiles">
+                <a href="{{ route('admin.actions.index') }}" class="tj-tile"><span class="tj-ico"><x-icon name="code" /></span><span>Git Actions<small>Build frontend di runner GitHub</small></span></a>
                 <a href="{{ route('admin.plans.create') }}" class="tj-tile"><span class="tj-ico"><x-icon name="tag" /></span><span>Plan baru<small>Tambah paket</small></span></a>
                 <a href="{{ route('admin.users.index') }}" class="tj-tile"><span class="tj-ico orange"><x-icon name="users" /></span><span>Pengguna<small>Atur harga internal</small></span></a>
             </div>
