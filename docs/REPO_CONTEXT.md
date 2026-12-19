@@ -78,9 +78,10 @@ Rute berikut dimuat dari `routes/web.php`; `bootstrap/app.php` juga mendaftarkan
 | PUT | `/projects/{project}/files/content` | auth; throttle 90/menit | `FileManagerController@save` | Ya |
 | POST | `/projects/{project}/files/create`, `/rename`, `/upload`, `/extract` | auth; throttle 90/menit | `FileManagerController@create`, `@rename`, `@upload`, `@extract` | Ya |
 | DELETE | `/projects/{project}/files/item` | auth; throttle 90/menit | `FileManagerController@delete` | Ya |
+| GET | `/projects/{project}/actions` | auth; pemilik proyek | `Student\GitHubActionsController@index` | Ya |
+| POST | `/projects/{project}/actions/dispatch` | auth; pemilik proyek; throttle 3/menit | `Student\GitHubActionsController@dispatch` | Ya |
+| GET | `/projects/{project}/actions/artifact` | auth; pemilik proyek; throttle 10/menit | `Student\GitHubActionsController@artifact` | Ya |
 | GET | `/admin/dashboard` | auth, admin | `Admin\DashboardController::__invoke` | Ya |
-| GET | `/admin/actions` | auth, admin | `Admin\GitHubActionsController@index` | Ya |
-| POST | `/admin/actions/dispatch` | auth, admin; throttle 3/menit | `Admin\GitHubActionsController@dispatch` | Ya |
 | GET | `/admin/plans`, `/admin/plans/create`, `/admin/plans/{plan}/edit` | auth, admin | `Admin\PlanController@index`, `@create`, `@edit` | Ya |
 | POST | `/admin/plans` | auth, admin | `Admin\PlanController@store` | Ya |
 | PUT, DELETE | `/admin/plans/{plan}` | auth, admin | `Admin\PlanController@update`, `@destroy` | Ya |
@@ -123,12 +124,12 @@ Nama env yang dirujuk (bukan berarti semuanya wajib sekaligus): `APP_NAME`, `APP
 - Instalasi script `composer setup` menjalankan `composer install`, menyalin `.env.example` bila perlu, membuat app key, **migrasi**, `npm install --ignore-scripts`, dan build. Jangan menganggapnya aman tanpa memahami efek migrasi.
 - Run script yang tersedia: `composer dev` (`artisan dev`); frontend: `npm run dev`. Build: `npm run build`.
 - Test: `composer test` menjalankan `config:clear` lalu `artisan test`; rincian di §9. Database test SQLite memory (`phpunit.xml`).
-- `.github/workflows/build-frontend.yml` menjalankan build manual di runner GitHub, memakai `npm ci --ignore-scripts`, dan menyimpan artifact `public/build`; tidak melakukan deploy. Detail permission/setup ada di `docs/GITHUB_ACTIONS.md`.
+- `.github/workflows/build-frontend.yml` dipicu untuk proyek Git milik pengguna, meng-clone source GitHub publik di runner, menjalankan `npm ci --ignore-scripts` + `npm run build`, lalu menyimpan output standar sebagai artifact; tidak melakukan deploy. Detail batasan ada di `docs/GITHUB_ACTIONS.md`.
 - CI lain: tidak ditemukan. Deploy dilakukan lewat integrasi aaPanel/Proxmox/SSH dalam Services/config; prosedur deployment operasional: **UNKNOWN**.
 
 ## 9. TES
 
-Framework PHPUnit (constraint `^12.5.12`), suite Unit dan Feature didaftarkan di `phpunit.xml`. Lokasi saat ini: `tests/Unit` dan `tests/Feature`; nama kasus yang terlihat mencakup OTP/registration, account/profile, project workflow/admin review, deploy runner, GitHub Actions, security hardening, dan file manager/path sandbox. Cara menjalankan yang dideklarasikan: `composer test` atau `php artisan test`.
+Framework PHPUnit (constraint `^12.5.12`), suite Unit dan Feature didaftarkan di `phpunit.xml`. Lokasi saat ini: `tests/Unit` dan `tests/Feature`; nama kasus yang terlihat mencakup OTP/registration, account/profile, project workflow/admin review, deploy runner, project GitHub Actions, security hardening, dan file manager/path sandbox. Cara menjalankan yang dideklarasikan: `composer test` atau `php artisan test`.
 
 ## 10. BATASAN & JEBAKAN
 

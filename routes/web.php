@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\GitHubActionsController;
 use App\Http\Controllers\Admin\InvoiceController as AdminInvoiceController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ProjectReviewController;
@@ -18,6 +17,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\Student\FileManagerController;
+use App\Http\Controllers\Student\GitHubActionsController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -83,6 +83,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/update-requests/{updateRequest}/cancel', [ProjectController::class, 'cancelUpdate'])->name('projects.update-request.cancel');
     Route::post('/projects/{project}/service-change', [ProjectController::class, 'requestServiceChange'])->name('projects.service-change');
     Route::post('/projects/{project}/payment', [ProjectController::class, 'startPayment'])->name('projects.payment');
+    Route::get('/projects/{project}/actions', [GitHubActionsController::class, 'index'])
+        ->middleware('throttle:30,1')
+        ->name('projects.actions.index');
+    Route::post('/projects/{project}/actions/dispatch', [GitHubActionsController::class, 'dispatch'])
+        ->middleware('throttle:3,1')
+        ->name('projects.actions.dispatch');
+    Route::get('/projects/{project}/actions/artifact', [GitHubActionsController::class, 'artifact'])
+        ->middleware('throttle:10,1')
+        ->name('projects.actions.artifact');
 
     // File Manager per proyek (tanpa terminal). Root folder ditentukan server dari data proyek.
     Route::prefix('/projects/{project}/files')->name('projects.files.')->group(function () {
@@ -107,10 +116,6 @@ Route::middleware(['auth', 'admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
-        Route::get('/actions', [GitHubActionsController::class, 'index'])->name('actions.index');
-        Route::post('/actions/dispatch', [GitHubActionsController::class, 'dispatch'])
-            ->middleware('throttle:3,1')
-            ->name('actions.dispatch');
         Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
         Route::get('/plans/create', [PlanController::class, 'create'])->name('plans.create');
         Route::post('/plans', [PlanController::class, 'store'])->name('plans.store');

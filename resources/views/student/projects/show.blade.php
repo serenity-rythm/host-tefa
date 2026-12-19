@@ -20,6 +20,12 @@
                 File Manager
             </a>
         @endif
+        @if($project->source_type === 'git')
+            <a href="{{ route('projects.actions.index', $project) }}"
+                class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-[#223e95] bg-white text-[#223e95] text-sm font-semibold hover:bg-slate-50 transition">
+                Git Actions
+            </a>
+        @endif
         @if($project->isEditableByStudent())
             <a href="{{ route('projects.edit', $project) }}"
                 class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#142559] text-white text-sm font-semibold hover:bg-[#223e95] transition">

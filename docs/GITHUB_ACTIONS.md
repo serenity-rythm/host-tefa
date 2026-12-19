@@ -1,12 +1,23 @@
-# GitHub Actions build frontend
+# Git Actions untuk proyek hosting
 
-Dashboard admin (`/admin/actions`) dapat menjalankan workflow `build-frontend.yml` untuk repository platform ini. Trigger dari dashboard selalu menggunakan ref yang disetel di konfigurasi server. Workflow juga dapat dipicu manual dari GitHub oleh pengguna yang memiliki permission repo. Build menghasilkan artifact `public/build` selama 7 hari; workflow ini **tidak melakukan deploy otomatis**.
+Pemilik proyek dengan sumber Git dapat membuka **Git Actions** dari halaman detail proyek. Aplikasi memicu workflow `build-frontend.yml` pada repository platform, lalu runner GitHub mengambil source proyek dari repository GitHub publik dan menjalankan build. Pengguna hanya dapat melihat build milik proyeknya sendiri dan mengunduh artifact setelah build sukses. Fitur ini tidak melakukan deploy otomatis.
 
-## Konfigurasi
+## Prasyarat proyek
 
-Set pada environment server, jangan commit nilainya:
+- Source berupa URL HTTPS repository GitHub publik (format `https://github.com/owner/repository` atau akhiran `.git`).
+- Branch/ref harus valid dan tersedia di repository.
+- Root repository memiliki `package.json`, `package-lock.json`, dan script `build`.
+- Build menghasilkan file pada salah satu folder standar `dist`, `build`, atau `public/build`.
 
-- `GITHUB_ACTIONS_TOKEN` — fine-grained token terbatas ke repository target dengan permission Actions read/write.
+Workflow menggunakan Node.js 22 dan `npm ci --ignore-scripts`; artifact hanya berisi folder output standar tersebut dan disimpan selama 7 hari. Source project tidak diubah oleh workflow.
+
+Build artifact tidak otomatis dipasang ke hosting. Jalur provisioning aplikasi saat ini mengambil arsip Git dan mengunggah/mengekstraknya di aaPanel; kode provisioning tersebut tidak menjalankan npm. Jika opsi deploy Laravel diaktifkan, skrip terpisah menjalankan Composer melalui SSH. Karena itu, hasil Git Actions harus diunduh dan dipasang manual; integrasi deploy artifact belum dibuat.
+
+## Konfigurasi server
+
+Set pada environment server; jangan commit token:
+
+- `GITHUB_ACTIONS_TOKEN` — token GitHub server dengan izin minimum yang diperlukan untuk menjalankan workflow serta membaca runs/artifacts pada repository target.
 - `GITHUB_ACTIONS_OWNER` (default: `serenity-rythm`)
 - `GITHUB_ACTIONS_REPOSITORY` (default: `host-tefa`)
 - `GITHUB_ACTIONS_WORKFLOW` (default: `build-frontend.yml`)
@@ -14,8 +25,10 @@ Set pada environment server, jangan commit nilainya:
 
 Setelah mengubah environment pada deployment dengan config cache, rebuild cache konfigurasi sesuai prosedur operasional.
 
-## Batasan keamanan
+## Batasan keamanan dan operasional
 
-Halaman dan endpoint hanya tersedia untuk admin; repository/workflow/ref bukan input dari browser. Token hanya digunakan oleh server untuk GitHub API dan tidak diteruskan ke workflow job. Workflow diberi `contents: read`, tidak menerima deployment secret, dan dependency install memakai `npm ci --ignore-scripts` dari lockfile.
+Route build, status, dan unduh mewajibkan login dan memeriksa kepemilikan proyek. Repository/ref workflow platform tidak berasal dari input browser; URL source dibatasi ke GitHub publik, dan input workflow diperiksa lagi sebelum clone. Token hanya digunakan oleh server untuk GitHub API dan tidak dikirim sebagai input workflow. Artifact diunduh melalui URL bertanda tangan sementara yang diberikan GitHub; server tidak menampung file artifact.
 
-Runner GitHub mengisolasi proses build dari server hosting, tetapi **tidak menjamin source/dependency aman**: perintah build tetap mengeksekusi kode dalam runner. Lindungi branch `main`, tinjau perubahan dependency/workflow sebelum merge, dan jangan tambahkan secret ke job build tanpa kebutuhan/isolasi yang ditinjau. Artifact perlu diunduh/deploy melalui prosedur terpisah yang belum dikonfigurasi di aplikasi ini.
+Build script dan kode dependency tetap dijalankan di runner GitHub. Ini mengisolasi eksekusi dari server hosting, tetapi **bukan jaminan bahwa kode aman**. Jangan masukkan secret produksi ke repository build. Workflow tidak menerima secret deployment; permission `GITHUB_TOKEN` dibatasi ke `contents: read`, install memakai lockfile dengan lifecycle scripts dinonaktifkan, dan checkout mematikan persistensi kredensial. Tinjau dependency dan script build sebelum menggunakannya.
+
+Jika project repository privat, tidak memiliki lockfile/script build, atau menghasilkan output di folder lain, build tidak didukung. Deployment artifact ke hosting tetap manual/terpisah.
